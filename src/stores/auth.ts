@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import axios from 'axios';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = 'https://locale-flow-backend-2.onrender.com/api';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({

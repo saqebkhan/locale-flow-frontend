@@ -18,6 +18,11 @@ const router = createRouter({
     },
     {
       path: '/',
+      name: 'Landing',
+      component: () => import('../views/Landing.vue'),
+    },
+    {
+      path: '/dashboard',
       name: 'Dashboard',
       component: () => import('../views/Dashboard.vue'),
       meta: { requiresAuth: true }
@@ -46,7 +51,7 @@ router.beforeEach((to, from) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return '/login';
   } else if (to.meta.guest && auth.isAuthenticated) {
-    return '/';
+    return '/dashboard';
   }
 });
 
