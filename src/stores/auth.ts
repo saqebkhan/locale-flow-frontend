@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia';
-import axios from 'axios';
-
-const API_BASE = 'https://locale-flow-backend-2.onrender.com/api';
+import { useNotificationStore } from './notification';
+import { authService } from '../services/authService';
+import type { AuthUser } from '../types';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: JSON.parse(localStorage.getItem('user') || 'null'),
+    user: JSON.parse(localStorage.getItem('user') || 'null') as AuthUser | null,
     token: localStorage.getItem('token') || null,
+    currentProjectRole: null as string | null,
     loading: false,
     error: null as string | null,
   }),
@@ -14,33 +15,74 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => !!state.token,
   },
   actions: {
+    setCurrentProjectRole(role: string | null) {
+      this.currentProjectRole = role;
+    },
     async login(email: string, password: string) {
       this.loading = true;
       this.error = null;
       try {
-        const { data } = await axios.post(`${API_BASE}/auth/login`, { email, password });
+        const { data } = await authService.login(email, password);
         this.user = data;
         this.token = data.token;
         localStorage.setItem('user', JSON.stringify(data));
         localStorage.setItem('token', data.token);
+        useNotificationStore().success('Welcome back!');
       } catch (err: any) {
-        this.error = err.response?.data?.message || 'Login failed';
+        this.error = err.message || 'Login failed';
         throw err;
       } finally {
         this.loading = false;
       }
     },
-    async register(email: string, password: string) {
+    async register(email: string, password: string, name: string) {
       this.loading = true;
       this.error = null;
       try {
-        const { data } = await axios.post(`${API_BASE}/auth/register`, { email, password });
-        this.user = data;
-        this.token = data.token;
-        localStorage.setItem('user', JSON.stringify(data));
-        localStorage.setItem('token', data.token);
+        const { data } = await authService.register(email, password, name);
+        useNotificationStore().success(data.message || 'Account created successfully! Please check your email.');
+        return data;
       } catch (err: any) {
-        this.error = err.response?.data?.message || 'Registration failed';
+        this.error = err.message || 'Registration failed';
+        throw err;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async verifyEmail(token: string) {
+      this.loading = true;
+      try {
+        const { data } = await authService.verifyEmail(token);
+        useNotificationStore().success(data.message);
+        return data;
+      } catch (err: any) {
+        this.error = err.message || 'Verification failed';
+        throw err;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async forgotPassword(email: string) {
+      this.loading = true;
+      try {
+        const { data } = await authService.forgotPassword(email);
+        useNotificationStore().success(data.message);
+        return data;
+      } catch (err: any) {
+        this.error = err.message || 'Request failed';
+        throw err;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async resetPassword(token: string, password: string) {
+      this.loading = true;
+      try {
+        const { data } = await authService.resetPassword(token, password);
+        useNotificationStore().success(data.message);
+        return data;
+      } catch (err: any) {
+        this.error = err.message || 'Reset failed';
         throw err;
       } finally {
         this.loading = false;

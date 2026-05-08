@@ -1,542 +1,460 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch, defineAsyncComponent } from 'vue';
 import { useRoute } from 'vue-router';
-import axios from 'axios';
-import { useAuthStore } from '../stores/auth';
+import { useTranslationStore } from '../stores/translation';
+import { useNotificationStore } from '../stores/notification';
+
+import { LANGUAGES } from '../utils/languages';
+import { DEFAULT_NAMESPACE } from '../constants';
+
+// Composables
+import { useProjectRBAC } from '../composables/useProjectRBAC';
+import { useTranslationActions } from '../composables/useTranslationActions';
+import { useProjectSettings } from '../composables/useProjectSettings';
+
+// Components
+import BaseModal from '../components/common/BaseModal.vue';
+import BaseConfirm from '../components/common/BaseConfirm.vue';
+import BaseSelect from '../components/common/BaseSelect.vue';
+import BaseButton from '../components/common/BaseButton.vue';
+import ProjectHeader from '../components/project/ProjectHeader.vue';
+import CommandSidebar from '../components/project/CommandSidebar.vue';
+
+// Lazy Loaded Workspaces
+const TranslationWorkspace = defineAsyncComponent(() => import('../components/project/TranslationWorkspace.vue'));
+const ApiKeyWorkspace = defineAsyncComponent(() => import('../components/project/ApiKeyWorkspace.vue'));
+const SettingsWorkspace = defineAsyncComponent(() => import('../components/project/SettingsWorkspace.vue'));
+const ModerationScout = defineAsyncComponent(() => import('../components/project/ModerationScout.vue'));
+const MissingKeysWorkspace = defineAsyncComponent(() => import('../components/project/MissingKeysWorkspace.vue'));
 
 const route = useRoute();
-const auth = useAuthStore();
-const projectId = route.params.id;
+const translationStore = useTranslationStore();
+const notifications = useNotificationStore();
+const projectId = route.params.id as string;
 
-const project = ref<any>(null);
-const translations = ref<any[]>([]);
-const keys = ref<any[]>([]);
-const members = ref<any[]>([]);
-const loading = ref(true);
-const searchQuery = ref('');
-const selectedLang = ref('all');
-const viewMode = ref<'flat' | 'grouped'>('flat');
-const activeTab = ref<'translations' | 'keys' | 'team'>('translations');
 
-const newTranslation = ref({
-  language: '',
-  namespace: 'common',
-  key: '',
-  value: ''
-});
-
-const editingTranslation = ref<any>(null);
+// --- GLOBAL UI STATE ---
+const activeTab = ref<'translations' | 'keys' | 'settings' | 'gap-analysis'>('translations');
 const showEditModal = ref(false);
-
-const inviteEmail = ref('');
-const inviteRole = ref<'EDITOR' | 'VIEWER' | 'ADMIN'>('EDITOR');
-const newLangCode = ref('');
-
 const showEditKeyModal = ref(false);
-const editingKey = ref({ oldKey: '', newKey: '' });
+const showAddKeyModal = ref(false);
+const showBulkUploadModal = ref(false);
 
-const fetchProjectData = async () => {
-  loading.value = true;
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    const [pRes, tRes, kRes, mRes] = await Promise.all([
-      axios.get(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}`, config),
-      axios.get(`https://locale-flow-backend-2.onrender.com/api/translations/project/${projectId}`, config),
-      axios.get(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}/keys`, config),
-      axios.get(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}/members`, config)
-    ]);
-    project.value = pRes.data;
-    translations.value = tRes.data;
-    keys.value = kRes.data;
-    members.value = mRes.data;
-    
-    if (project.value.languages?.length > 0) {
-      newTranslation.value.language = project.value.languages[0];
-    }
-  } catch (err) {
-    console.error(err);
-  } finally {
-    loading.value = false;
-  }
+const DEFAULT_CONFIRM_STATE = {
+  title: '',
+  message: '',
+  confirmText: '',
+  cancelText: '',
+  extraText: '',
+  type: 'danger' as 'danger' | 'warning' | 'info',
+  onConfirm: () => {},
+  onExtra: () => {}
 };
 
-onMounted(fetchProjectData);
-
-const filteredTranslations = computed(() => {
-  return translations.value.filter(t => {
-    const matchesSearch = t.key.toLowerCase().includes(searchQuery.value.toLowerCase()) || 
-                         t.value.toLowerCase().includes(searchQuery.value.toLowerCase());
-    const matchesLang = selectedLang.value === 'all' || t.language === selectedLang.value;
-    return matchesSearch && matchesLang;
-  });
+const confirmModal = ref({
+  ...DEFAULT_CONFIRM_STATE,
+  show: false
 });
 
-const groupedTranslations = computed(() => {
-  const groups: Record<string, any> = {};
-  filteredTranslations.value.forEach(t => {
-    if (!groups[t.key]) groups[t.key] = { key: t.key, values: [] };
-    groups[t.key].values.push(t);
-  });
-  return Object.values(groups);
+const triggerConfirm = (config: any) => {
+  // Reset to defaults first, then apply new config to prevent state leakage between different modal usages
+  confirmModal.value = { ...DEFAULT_CONFIRM_STATE, ...config, show: true };
+};
+
+// --- COMPOSABLES ---
+const { isAdmin, isEditor, isViewer } = useProjectRBAC();
+
+const {
+  project,
+  keys,
+  members,
+  loadingProject,
+  addingLanguage,
+  invitingMember,
+  creatingEnvironment,
+  generatingKey,
+  newKeyRaw,
+  showNewKeyModal,
+  fetchProjectData,
+  inviteMember,
+  addLanguages,
+  removeLanguage,
+  addEnvironment,
+  deleteEnvironment,
+  toggleEnvironmentRestriction,
+  updateMemberRole,
+  removeMember,
+  generateNewKey,
+  deleteApiKey,
+  rotateApiKey,
+} = useProjectSettings(projectId, triggerConfirm);
+
+const {
+  translatingAI,
+  isBulkTranslating,
+  uploadingBulk,
+  approveTranslation,
+  rejectTranslation,
+  aiTranslateKey,
+  bulkAutoFill,
+  handleBulkUpload: handleBulkUploadAction,
+  saveTranslation: saveTranslationAction,
+  updateTranslation: updateTranslationAction,
+  deleteKeyGroup,
+  confirmDeleteTranslation,
+} = useTranslationActions(projectId, project, triggerConfirm);
+
+// --- LOCAL PAGE STATE & LOGIC ---
+const newTranslation = ref({ language: '', namespace: DEFAULT_NAMESPACE, key: '', value: '' });
+const editingTranslation = ref<any>(null);
+const editingKey = ref({ oldKey: '', newKey: '' });
+const bulkUploadData = ref('');
+
+watch(() => route.query.tab, (newTab) => {
+  if (newTab) activeTab.value = newTab as any;
+}, { immediate: true });
+
+const languageOptions = computed(() => [
+  ...(project.value?.languages || []).map((lang: string) => ({
+    value: lang,
+    label: LANGUAGES.find(l => l.code === lang)?.name || lang,
+    description: lang.toUpperCase()
+  }))
+]);
+
+onMounted(() => {
+  fetchProjectData();
+  translationStore.fetchTranslations(projectId);
 });
+
+const copyApiKey = () => {
+  navigator.clipboard.writeText(newKeyRaw.value);
+  notifications.info('Copied API Key');
+};
 
 const saveTranslation = async () => {
-  if (!newTranslation.value.key || !newTranslation.value.value || !newTranslation.value.language) {
-    alert('Key, Value, and Language are required');
-    return;
-  }
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.post(`https://locale-flow-backend-2.onrender.com/api/translations`, { ...newTranslation.value, projectId }, config);
+  const success = await saveTranslationAction(newTranslation.value);
+  if (success) {
     newTranslation.value.key = '';
     newTranslation.value.value = '';
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to save translation');
+    showAddKeyModal.value = false;
   }
-};
-
-const addLanguage = async () => {
-  if (!newLangCode.value) return;
-  const langs = [...(project.value.languages || []), newLangCode.value];
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.put(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}`, { languages: langs }, config);
-    newLangCode.value = '';
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to add language');
-  }
-};
-
-const removeLanguage = async (lang: string) => {
-  if (!confirm(`Are you sure you want to remove ${lang}?`)) return;
-  const langs = project.value.languages.filter((l: string) => l !== lang);
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.put(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}`, { languages: langs }, config);
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to remove language');
-  }
-};
-
-const startEdit = (t: any) => {
-  editingTranslation.value = { ...t };
-  showEditModal.value = true;
 };
 
 const updateTranslation = async () => {
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.put(`https://locale-flow-backend-2.onrender.com/api/translations/${editingTranslation.value._id}`, {
-      value: editingTranslation.value.value
-    }, config);
-    showEditModal.value = false;
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to update translation');
+  const success = await updateTranslationAction(editingTranslation.value);
+  if (success) showEditModal.value = false;
+};
+
+const handleBulkUpload = async () => {
+  const success = await handleBulkUploadAction(bulkUploadData.value, translationStore.activeEnvironment);
+  if (success) {
+    showBulkUploadModal.value = false;
+    bulkUploadData.value = '';
   }
 };
 
-const deleteTranslation = async (id: string) => {
-  if (!confirm('Are you sure you want to delete this translation?')) return;
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.delete(`https://locale-flow-backend-2.onrender.com/api/translations/${id}`, config);
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to delete translation');
+const onFileSelect = (e: any) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => bulkUploadData.value = ev.target?.result as string;
+  reader.readAsText(file);
+};
+
+const scrollToPending = async () => {
+  const stats = translationStore.stats;
+  let switched = false;
+
+  // 1. Switch environment if necessary
+  if (stats.pending === 0 && stats.globalPending > 0) {
+    const envsWithPending = Object.entries(stats.globalPendingByEnv)
+      .filter(([_, count]) => count > 0)
+      .map(([env]) => env);
+
+    if (envsWithPending.length > 0) {
+      notifications.info(`Moving to ${envsWithPending[0]} environment...`);
+      await translationStore.setEnvironment(projectId as string, envsWithPending[0] as any);
+      switched = true;
+    }
   }
-};
 
-const inviteMember = async () => {
-  if (!inviteEmail.value) return;
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.post(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}/invite`, {
-      email: inviteEmail.value,
-      role: inviteRole.value
-    }, config);
-    alert('Invitation sent! (Simulation)');
-    inviteEmail.value = '';
-    fetchProjectData();
-  } catch (err: any) {
-    alert(err.response?.data?.message || 'Failed to send invitation');
-  }
-};
+  activeTab.value = 'translations';
+  
+  // 2. Intelligent Discovery: Find the first pending item in memory
+  const allTranslations = translationStore.filteredTranslations;
+  const pendingIndex = allTranslations.findIndex(t => t.status === 'PENDING_APPROVAL');
 
-const copyToClipboard = (text: string) => {
-  navigator.clipboard.writeText(text);
-  alert('Copied to clipboard!');
-};
-
-const newKeyRaw = ref('');
-const showNewKeyModal = ref(false);
-
-const generateNewKey = async () => {
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    const { data } = await axios.post(`https://locale-flow-backend-2.onrender.com/api/projects/${projectId}/keys`, {
-      name: 'New API Key',
-      permission: 'READ_ONLY',
-      environment: 'DEVELOPMENT'
-    }, config);
-    newKeyRaw.value = data.rawKey;
-    showNewKeyModal.value = true;
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to generate key');
-  }
-};
-
-const startRenameKey = (key: string) => {
-  editingKey.value = { oldKey: key, newKey: key };
-  showEditKeyModal.value = true;
-};
-
-const saveKeyRename = async () => {
-  if (!editingKey.value.newKey || editingKey.value.newKey === editingKey.value.oldKey) {
-    showEditKeyModal.value = false;
+  if (pendingIndex === -1) {
+    notifications.info('No pending requests found in this view.');
     return;
   }
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.put(`https://locale-flow-backend-2.onrender.com/api/translations/project/${projectId}/key/${editingKey.value.oldKey}`, {
-      newKey: editingKey.value.newKey
-    }, config);
-    showEditKeyModal.value = false;
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to rename key');
+
+  // 3. Deep Load: Expand pagination to include the target item
+  const requiredPage = Math.ceil((pendingIndex + 1) / translationStore.pageSize);
+  if (translationStore.page < requiredPage) {
+    translationStore.page = requiredPage;
   }
+
+  // 4. Smooth Navigation: Wait for DOM re-hydration and then scroll
+  const waitTime = switched ? 1000 : 500;
+  
+  setTimeout(() => {
+    // Surgical Strike: Lock onto the specific pending request
+    const pendingItem = document.querySelector('.is-pending-request');
+    if (pendingItem) {
+      pendingItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      pendingItem.classList.add('pending-pulse');
+      setTimeout(() => pendingItem.classList.remove('pending-pulse'), 5000);
+    } else {
+      // Fallback: Scroll to general area
+      window.scrollTo({ top: document.body.scrollHeight * (pendingIndex / allTranslations.length), behavior: 'smooth' });
+    }
+  }, waitTime);
 };
 
-const deleteKeyGroup = async (key: string) => {
-  if (!confirm(`Are you sure you want to delete the key "${key}" and ALL its translations in all languages?`)) return;
-  try {
-    const config = { headers: { Authorization: `Bearer ${auth.token}` } };
-    await axios.delete(`https://locale-flow-backend-2.onrender.com/api/translations/project/${projectId}/key/${key}`, config);
-    fetchProjectData();
-  } catch (err) {
-    alert('Failed to delete key');
-  }
+const resolveMissingKey = (key: string, lang?: string) => {
+  newTranslation.value.key = key;
+  if (lang) newTranslation.value.language = lang;
+  activeTab.value = 'translations';
+  showAddKeyModal.value = true;
 };
+
+const handleResolveContent = async (data: { key: string, lang: string }) => {
+  // Just pre-fill the add modal and open it
+  newTranslation.value.key = data.key;
+  newTranslation.value.language = data.lang;
+  
+  activeTab.value = 'translations';
+  showAddKeyModal.value = true;
+  notifications.info(`Adding missing translation for ${data.key}`);
+};
+
+const stats = computed(() => translationStore.stats);
 </script>
 
 <template>
-  <div class="space-y-8 pb-20">
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-       <div>
-        <h1 class="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{{ project?.name || 'Loading...' }}</h1>
-        <p class="text-slate-500 dark:text-slate-400 mt-1">Manage your translations, keys, and team members.</p>
-      </div>
-      <div class="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
-        <button @click="activeTab = 'translations'" :class="activeTab === 'translations' ? 'bg-white dark:bg-slate-900 shadow-sm text-primary-600' : 'text-slate-500'" class="px-6 py-2 rounded-xl text-sm font-bold transition-all uppercase tracking-widest">Translations</button>
-        <button @click="activeTab = 'keys'" :class="activeTab === 'keys' ? 'bg-white dark:bg-slate-900 shadow-sm text-primary-600' : 'text-slate-500'" class="px-6 py-2 rounded-xl text-sm font-bold transition-all uppercase tracking-widest">API Keys</button>
-        <button @click="activeTab = 'team'" :class="activeTab === 'team' ? 'bg-white dark:bg-slate-900 shadow-sm text-primary-600' : 'text-slate-500'" class="px-6 py-2 rounded-xl text-sm font-bold transition-all uppercase tracking-widest">Settings & Team</button>
-      </div>
-    </div>
+  <div class="flex flex-col h-full animate-in fade-in duration-500">
+    <ProjectHeader 
+      :projectName="project?.name || ''" 
+      :projectId="projectId" 
+      :project="project"
+      :loading="loadingProject" 
+    />
 
-    <!-- Translations Tab -->
-    <div v-if="activeTab === 'translations'" class="grid grid-cols-1 lg:grid-cols-4 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div class="lg:col-span-3 space-y-8">
-        <!-- Controls Bar -->
-        <div class="flex flex-col md:flex-row gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <div class="flex-1 relative">
-            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input v-model="searchQuery" placeholder="Search keys or content..." class="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border-none outline-none focus:ring-2 focus:ring-primary-500 transition-all font-medium">
-          </div>
-          <div class="flex gap-2">
-            <select v-model="selectedLang" class="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border-none outline-none focus:ring-2 focus:ring-primary-500 font-bold text-sm">
-              <option value="all">All Languages</option>
-              <option v-for="lang in project?.languages" :key="lang" :value="lang">{{ lang.toUpperCase() }}</option>
-            </select>
-            <button @click="viewMode = viewMode === 'flat' ? 'grouped' : 'flat'" class="px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-bold shadow-sm hover:bg-slate-50 transition-all">
-              {{ viewMode === 'flat' ? 'Grouped' : 'Flat' }}
-            </button>
-          </div>
-        </div>
 
-        <!-- Add New Section -->
-        <div class="bg-gradient-to-br from-primary-600 to-indigo-700 rounded-3xl p-8 text-white shadow-xl shadow-primary-200 dark:shadow-none">
-          <h2 class="text-xl font-bold mb-6">Create New Translation</h2>
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-             <div class="space-y-1">
-               <label class="text-[10px] font-black uppercase opacity-60 ml-2">Key Name</label>
-               <input v-model="newTranslation.key" placeholder="e.g. login_btn" class="w-full px-5 py-3 rounded-2xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 outline-none focus:bg-white/20 transition-all">
-             </div>
-             <div class="space-y-1 flex-1 md:col-span-1">
-               <label class="text-[10px] font-black uppercase opacity-60 ml-2">Language</label>
-               <select v-model="newTranslation.language" class="w-full px-5 py-3 rounded-2xl bg-white/10 border border-white/20 text-white outline-none focus:bg-white/20 transition-all">
-                 <option v-for="lang in project?.languages" :key="lang" :value="lang" class="text-slate-900">{{ lang.toUpperCase() }}</option>
-               </select>
-             </div>
-             <div class="space-y-1 flex-1 md:col-span-1">
-               <label class="text-[10px] font-black uppercase opacity-60 ml-2">Value</label>
-               <input v-model="newTranslation.value" placeholder="Enter translation..." class="w-full px-5 py-3 rounded-2xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 outline-none focus:bg-white/20 transition-all">
-             </div>
-             <div class="space-y-1">
-               <label class="text-[10px] font-black uppercase opacity-60 ml-2">Action</label>
-               <button @click="saveTranslation" class="w-full py-3 px-6 bg-white text-primary-700 font-bold rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-lg mt-4 md:mt-5 uppercase text-xs tracking-widest">
-                 Add Key
-               </button>
-             </div>
-          </div>
-        </div>
-
-        <!-- Translations List -->
-        <div v-if="loading" class="space-y-4">
-          <div v-for="i in 5" :key="i" class="h-20 bg-white dark:bg-slate-900 rounded-2xl animate-pulse border border-slate-200 dark:border-slate-800"></div>
-        </div>
-
-        <div v-else class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-          <table v-if="viewMode === 'flat'" class="w-full text-left">
-            <thead class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th class="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Translation Key</th>
-                <th class="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Language</th>
-                <th class="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400">Value</th>
-                <th class="px-8 py-5 text-xs font-black uppercase tracking-widest text-slate-400 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr v-for="t in filteredTranslations" :key="t._id" class="group hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                <td class="px-8 py-6">
-                  <div class="font-bold text-slate-900 dark:text-white">{{ t.key }}</div>
-                  <div class="text-[10px] text-slate-400 font-mono">{{ t.namespace }}</div>
-                </td>
-                <td class="px-8 py-6">
-                  <span class="px-3 py-1 bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 rounded-full text-xs font-black uppercase tracking-tighter">
-                    {{ t.language }}
-                  </span>
-                </td>
-                <td class="px-8 py-6 text-slate-600 dark:text-slate-300 font-medium">{{ t.value }}</td>
-                <td class="px-8 py-6 text-right flex justify-end gap-2">
-                  <button @click="startEdit(t)" title="Edit Value" class="text-slate-400 hover:text-primary-600 p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-all">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                  </button>
-                  <button @click="startRenameKey(t.key)" title="Rename Key" class="text-slate-400 hover:text-amber-500 p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-all">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                  </button>
-                  <button @click="deleteKeyGroup(t.key)" title="Delete Key (All Languages)" class="text-slate-400 hover:text-red-600 p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-all">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <!-- Grouped View -->
-          <div v-else class="divide-y divide-slate-100 dark:divide-slate-800">
-            <div v-for="group in groupedTranslations" :key="group.key" class="p-8 hover:bg-slate-50 transition-colors">
-              <h3 class="font-black text-lg mb-4 text-slate-900 dark:text-white flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-primary-500"></span>
-                  {{ group.key }}
-                </div>
-                <div class="flex gap-2">
-                  <button @click="startRenameKey(group.key)" title="Rename Key" class="text-xs font-bold px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-amber-100 hover:text-amber-600 transition-all uppercase tracking-widest">Rename</button>
-                  <button @click="deleteKeyGroup(group.key)" title="Delete Key" class="text-xs font-bold px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-red-100 hover:text-red-600 transition-all uppercase tracking-widest">Delete</button>
-                </div>
-              </h3>
-              <div class="grid md:grid-cols-2 gap-4">
-                <div v-for="v in group.values" :key="v._id" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                  <div class="space-y-1">
-                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-widest">{{ v.language }}</span>
-                    <p class="font-medium text-slate-700 dark:text-slate-300">{{ v.value }}</p>
-                  </div>
-                  <div class="flex gap-2">
-                    <button @click="startEdit(v)" class="text-slate-400 hover:text-primary-600">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                    </button>
-                    <button @click="deleteTranslation(v._id)" class="text-slate-400 hover:text-red-500">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
+    <div class="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start w-full">
+      <div class="flex-1 w-full">
+        <Suspense>
+          <template #default>
+            <div>
+              <!-- Workspace Loading State -->
+              <div v-if="loadingProject || !project" class="space-y-6">
+                <div class="h-24 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] animate-pulse"></div>
+                <div class="grid grid-cols-1 gap-4">
+                  <div v-for="i in 3" :key="i" class="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-pulse">
+                    <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div class="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                      <div class="h-12 bg-slate-100 dark:bg-slate-800/50 rounded-xl"></div>
+                    </div>
                   </div>
                 </div>
               </div>
+
+              <TranslationWorkspace 
+                v-else-if="activeTab === 'translations' && project"
+                :projectId="projectId"
+                :project="project"
+                :isViewer="isViewer"
+                :isAdmin="isAdmin"
+                :translatingAI="translatingAI"
+                @add-key="data => resolveMissingKey(data?.key || '', data?.language)"
+                @ai-fill="aiTranslateKey"
+                @rename-key="k => { editingKey = { oldKey: k, newKey: k }; showEditKeyModal = true; }"
+                @delete-key="k => deleteKeyGroup(k, isEditor)"
+                @approve-translation="approveTranslation"
+                @reject-translation="rejectTranslation"
+                @edit-translation="t => { editingTranslation = { ...t }; showEditModal = true; }"
+                @delete-translation="t => confirmDeleteTranslation(t, isEditor)"
+              />
+
+              <ApiKeyWorkspace 
+                v-else-if="activeTab === 'keys' && project"
+                :keys="keys"
+                :project="project"
+                :isAdmin="isAdmin"
+                :generatingKey="generatingKey"
+                @generate="generateNewKey"
+                @delete-key="deleteApiKey"
+                @rotate-key="rotateApiKey"
+              />
+
+              <SettingsWorkspace 
+                v-else-if="activeTab === 'settings' && project"
+                :projectId="projectId"
+                :project="project"
+                :members="members"
+                :isAdmin="isAdmin"
+                :addingLanguage="addingLanguage"
+                :invitingMember="invitingMember"
+                :creatingEnvironment="creatingEnvironment"
+                @add-language="addLanguages"
+                @remove-language="removeLanguage"
+                @invite-member="inviteMember"
+                @update-member-role="updateMemberRole"
+                @remove-member="removeMember"
+                @add-environment="addEnvironment"
+                @remove-environment="deleteEnvironment"
+                @toggle-restriction="toggleEnvironmentRestriction"
+              />
+
+              <MissingKeysWorkspace 
+                v-else-if="activeTab === 'gap-analysis' && project"
+                :projectId="projectId"
+                :isAdmin="isAdmin"
+                @create-key="resolveMissingKey"
+                @resolve-content="handleResolveContent"
+              />
             </div>
-          </div>
-        </div>
+          </template>
+          <template #fallback>
+            <div class="animate-pulse space-y-4">
+              <div class="h-12 bg-slate-200 dark:bg-slate-800 rounded-xl w-full"></div>
+              <div class="h-64 bg-slate-100 dark:bg-slate-800/50 rounded-2xl w-full"></div>
+            </div>
+          </template>
+        </Suspense>
       </div>
 
-      <div class="space-y-8">
-        <div class="p-8 bg-slate-900 rounded-3xl text-white space-y-4">
-          <h3 class="font-bold uppercase text-xs tracking-widest text-slate-400">Quick Stats</h3>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="p-4 bg-white/5 rounded-2xl border border-white/10 text-center">
-              <div class="text-2xl font-black">{{ translations.length }}</div>
-              <div class="text-[10px] uppercase font-bold text-slate-500">Keys</div>
-            </div>
-            <div class="p-4 bg-white/5 rounded-2xl border border-white/10 text-center">
-              <div class="text-2xl font-black">{{ project?.languages?.length || 0 }}</div>
-              <div class="text-[10px] uppercase font-bold text-slate-500">Langs</div>
-            </div>
-          </div>
-        </div>
-        
-        <div class="p-8 bg-primary-600 rounded-3xl text-white space-y-4 relative overflow-hidden">
-          <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
-          <h3 class="font-bold">Need Help?</h3>
-          <p class="text-sm text-primary-100">Learn how to integrate our SDK with your stack.</p>
-          <router-link to="/guide" class="block w-full py-3 text-center bg-white text-primary-600 rounded-2xl text-xs font-black transition-all uppercase tracking-widest shadow-lg">Read Docs</router-link>
-        </div>
-      </div>
+      <CommandSidebar 
+        :projectId="projectId"
+        :stats="stats"
+        :isViewer="isViewer"
+        :isBulkTranslating="isBulkTranslating"
+        @bulk-translate="bulkAutoFill"
+        @bulk-import="showBulkUploadModal = true"
+      />
     </div>
 
-    <!-- API Keys Tab -->
-    <div v-if="activeTab === 'keys'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
-        <div class="flex justify-between items-center mb-8">
-          <div>
-            <h2 class="text-2xl font-black text-slate-900 dark:text-white">API Keys</h2>
-            <p class="text-slate-500 text-sm">Use these keys to authenticate your SDK requests.</p>
-          </div>
-          <button @click="generateNewKey" class="bg-primary-600 text-white px-6 py-3 rounded-2xl font-black uppercase text-xs shadow-lg hover:scale-105 transition-all">Generate New Key</button>
-        </div>
-
-        <div class="p-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 mb-8 max-w-sm">
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Project ID</span>
-          <div class="flex justify-between items-center mt-2">
-            <code class="text-sm truncate mr-2 font-mono text-primary-600 font-bold">{{ projectId }}</code>
-            <button @click="copyToClipboard(projectId as string)" class="text-slate-400 hover:text-primary-600">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
-            </button>
+    <!-- Modals -->
+    <BaseModal :show="showAddKeyModal" title="Create Translation" @close="showAddKeyModal = false">
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 gap-6">
+          <BaseSelect 
+            v-model="newTranslation.language" 
+            :options="languageOptions" 
+            label="Target Language" 
+            placeholder="Select language..."
+          />
+          <div class="space-y-1.5">
+            <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Namespace</label>
+            <input v-model="newTranslation.namespace" placeholder="common" class="w-full px-4 py-4 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold text-sm outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-primary-500/20 transition-all">
           </div>
         </div>
-
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <div v-for="key in keys" :key="key._id" class="p-6 bg-slate-50 dark:bg-slate-800 rounded-[2rem] border border-slate-200 dark:border-slate-700 relative group overflow-hidden">
-            <div class="flex flex-col gap-2">
-              <div class="flex justify-between items-start">
-                <span class="text-lg font-black text-slate-900 dark:text-white">{{ key.name }}</span>
-                <span class="px-2 py-0.5 bg-green-100 text-green-700 text-[8px] font-black rounded-full uppercase tracking-tighter">Active</span>
-              </div>
-              <span class="text-[10px] text-slate-400 font-black uppercase tracking-widest">{{ key.permission }} • {{ key.environment }}</span>
-            </div>
-            <div class="mt-8 flex justify-between items-center border-t border-slate-200 dark:border-slate-700 pt-4">
-              <div class="text-[10px] text-slate-400 font-bold uppercase">Last Used: {{ key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : 'Never' }}</div>
-            </div>
-          </div>
+        <div class="space-y-1.5">
+          <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Translation Key</label>
+          <input v-model="newTranslation.key" placeholder="e.g. auth.login.title" class="w-full px-4 py-4 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold text-sm outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-primary-500/20 transition-all">
         </div>
+        <div class="space-y-1.5">
+          <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Value</label>
+          <textarea v-model="newTranslation.value" placeholder="Enter translation text..." rows="3" class="w-full px-4 py-4 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium text-sm outline-none border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-primary-500/20 transition-all"></textarea>
+        </div>
+        <BaseButton @click="saveTranslation" :loading="translationStore.saving" variant="primary" className="!w-full !py-5 !rounded-[2rem] shadow-xl shadow-primary-500/20 hover:scale-[1.01]">Submit Key</BaseButton>
       </div>
-    </div>
+    </BaseModal>
 
-    <!-- Team & Settings Tab -->
-    <div v-if="activeTab === 'team'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div class="grid lg:grid-cols-2 gap-8">
-        <!-- Language Management -->
-        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 shadow-sm">
-          <h2 class="text-2xl font-black mb-2 text-slate-900 dark:text-white">Supported Languages</h2>
-          <p class="text-slate-500 mb-8 font-medium">Add new locales to your project.</p>
-
-          <div class="flex gap-4 mb-8">
-            <input v-model="newLangCode" placeholder="e.g. fr, de, it" class="flex-1 px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none outline-none focus:ring-2 focus:ring-primary-500 transition-all font-bold">
-            <button @click="addLanguage" class="bg-primary-600 text-white px-8 py-4 rounded-2xl font-black uppercase text-xs shadow-xl hover:scale-105 transition-all">Add</button>
-          </div>
-
-          <div class="flex flex-wrap gap-3">
-            <div v-for="lang in project?.languages" :key="lang" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center gap-3 group">
-              <span class="font-black text-sm uppercase tracking-tighter">{{ lang }}</span>
-              <button @click="removeLanguage(lang)" class="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Team Management -->
-        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 shadow-sm">
-          <h2 class="text-2xl font-black mb-2 text-slate-900 dark:text-white">Team Members</h2>
-          <p class="text-slate-500 mb-8 font-medium">Invite your engineers and translators.</p>
-
-          <div class="flex flex-col gap-4 mb-12">
-            <input v-model="inviteEmail" placeholder="colleague@company.com" class="px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none outline-none focus:ring-2 focus:ring-primary-500 transition-all font-medium">
-            <div class="flex gap-4">
-              <select v-model="inviteRole" class="flex-1 px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none outline-none focus:ring-2 focus:ring-primary-500 font-bold text-sm">
-                <option value="EDITOR">Editor</option>
-                <option value="VIEWER">Viewer</option>
-                <option value="ADMIN">Admin</option>
-              </select>
-              <button @click="inviteMember" class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-8 py-4 rounded-2xl font-black uppercase text-xs shadow-xl hover:scale-105 active:scale-95 transition-all">Invite</button>
-            </div>
-          </div>
-
-          <div class="space-y-4">
-            <div v-for="member in members" :key="member._id" class="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded-2xl">
-              <div class="flex items-center gap-4">
-                <div class="w-10 h-10 bg-primary-600 text-white rounded-full flex items-center justify-center font-black text-sm uppercase italic">{{ member.userId?.email?.charAt(0) }}</div>
-                <div>
-                  <p class="font-black text-slate-900 dark:text-white text-sm">{{ member.userId?.email }}</p>
-                  <p class="text-[10px] font-black text-primary-600 uppercase tracking-widest">{{ member.role }}</p>
-                </div>
-              </div>
-              <span class="px-3 py-1 bg-white dark:bg-slate-900 text-slate-500 text-[8px] font-black uppercase rounded-full">Active</span>
-            </div>
-          </div>
-        </div>
+    <BaseModal :show="showEditModal" title="Modify Translation" @close="showEditModal = false">
+      <div v-if="editingTranslation" class="space-y-6">
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800"><div class="text-[8px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Target Path</div><p class="text-xs font-bold text-slate-700 dark:text-slate-300 font-mono truncate">{{ editingTranslation.key }} <span class="mx-2 opacity-30">|</span> {{ editingTranslation.language }}</p></div>
+        <div class="space-y-2"><label class="text-[9px] font-black uppercase text-slate-400 ml-1">Translation Value</label><textarea v-model="editingTranslation.value" rows="4" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700"></textarea></div>
+        <div class="flex gap-3"><BaseButton @click="showEditModal = false" variant="secondary" className="!flex-1 !py-3.5 !rounded-xl">Cancel</BaseButton><BaseButton @click="updateTranslation" :loading="translationStore.saving" variant="primary" className="!flex-1 !py-3.5 !rounded-xl shadow-lg shadow-primary-500/20">Apply Changes</BaseButton></div>
       </div>
-    </div>
+    </BaseModal>
 
-    <!-- Edit Modal -->
-    <div v-if="showEditModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50">
-      <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-lg shadow-2xl p-10 border border-slate-200 dark:border-slate-800">
-        <h2 class="text-3xl font-black mb-2 tracking-tight">Edit Translation</h2>
-        <p class="text-slate-500 mb-8 font-mono text-sm tracking-tighter">{{ editingTranslation.key }} ({{ editingTranslation.language }})</p>
-        
-        <div class="space-y-6">
-          <div class="space-y-2">
-            <label class="text-[10px] font-black uppercase text-slate-400 ml-2">Value</label>
-            <textarea v-model="editingTranslation.value" rows="4" class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none outline-none focus:ring-2 focus:ring-primary-500 transition-all font-medium"></textarea>
-          </div>
-          
-          <div class="flex gap-4">
-            <button @click="showEditModal = false" class="flex-1 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-200 transition-all">Cancel</button>
-            <button @click="updateTranslation" class="flex-1 py-4 rounded-2xl bg-primary-600 text-white font-bold shadow-xl shadow-primary-200 dark:shadow-none hover:scale-[1.02] transition-all">Update Value</button>
-          </div>
-        </div>
+    <BaseModal :show="showEditKeyModal" title="Key Master Rename" @close="showEditKeyModal = false">
+      <div class="space-y-6">
+        <p class="text-slate-500 text-[10px] font-medium leading-relaxed italic px-1">Warning: This modification propagates across all active locales.</p>
+        <div class="space-y-2"><label class="text-[9px] font-black uppercase text-slate-400 ml-1">New Key Identifier</label><input v-model="editingKey.newKey" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none border border-slate-200 dark:border-slate-700"></div>
+        <div class="flex gap-3"><BaseButton @click="showEditKeyModal = false" variant="secondary" className="!flex-1 !py-3.5 !rounded-xl">Cancel</BaseButton><BaseButton @click="() => { translationStore.renameKey(projectId, editingKey.oldKey, editingKey.newKey); showEditKeyModal = false; }" variant="primary" className="!flex-1 !py-3.5 !rounded-xl shadow-lg">Confirm Rename</BaseButton></div>
       </div>
-    </div>
+    </BaseModal>
 
-    <!-- New Key Modal -->
-    <div v-if="showNewKeyModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50">
-      <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-md shadow-2xl p-10 border border-slate-200 dark:border-slate-800 text-center animate-in zoom-in duration-300">
-        <div class="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-3xl flex items-center justify-center mx-auto mb-8 rotate-12 group-hover:rotate-0 transition-transform">
-          <svg class="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-        </div>
-        <h2 class="text-3xl font-black mb-3">Key Created</h2>
-        <p class="text-slate-500 text-sm mb-8 leading-relaxed">Copy this key now. For your security, it will not be shown again.</p>
-        
-        <div class="bg-slate-100 dark:bg-slate-800 p-5 rounded-2xl flex items-center justify-between mb-8 border border-slate-200 dark:border-slate-700">
-          <code class="text-primary-600 font-black text-sm break-all font-mono">{{ newKeyRaw }}</code>
-          <button @click="copyToClipboard(newKeyRaw)" class="ml-4 p-3 bg-white dark:bg-slate-700 rounded-xl shadow-sm hover:scale-110 active:scale-95 transition-all">
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
-          </button>
+    <BaseModal :show="showBulkUploadModal" title="Project Intelligence Import" @close="showBulkUploadModal = false">
+      <div class="space-y-6">
+        <div class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800 text-[9px] text-indigo-700 dark:text-indigo-300 leading-relaxed italic uppercase font-black tracking-widest">Import a structured JSON manifest to bulk-populate translations.</div>
+        <div class="space-y-2">
+          <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Expected Manifest Schema</label>
+          <div class="p-4 bg-slate-900 rounded-xl font-mono text-[9px] text-primary-400 overflow-x-auto border border-slate-800 shadow-inner">
+<pre>
+{
+  "en": {
+    "auth.login.title": "Welcome Back",
+    "common.actions.save": "Save Changes"
+  },
+  "fr": {
+    "auth.login.title": "Bienvenue",
+    "common.actions.save": "Enregistrer"
+  }
+}
+</pre>
+          </div>
         </div>
 
-        <button @click="showNewKeyModal = false" class="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black py-4 rounded-2xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all uppercase tracking-widest text-xs">I have safely stored it</button>
-      </div>
-    </div>
-    <!-- Rename Key Modal -->
-    <div v-if="showEditKeyModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50">
-      <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] w-full max-w-lg shadow-2xl p-10 border border-slate-200 dark:border-slate-800">
-        <h2 class="text-3xl font-black mb-2 tracking-tight">Rename Key</h2>
-        <p class="text-slate-500 mb-8 font-medium">This will update the key name across all languages.</p>
-        
-        <div class="space-y-6">
-          <div class="space-y-2">
-            <label class="text-[10px] font-black uppercase text-slate-400 ml-2">Key Name</label>
-            <input v-model="editingKey.newKey" class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-none outline-none focus:ring-2 focus:ring-primary-500 transition-all font-bold">
-          </div>
-          
-          <div class="flex gap-4">
-            <button @click="showEditKeyModal = false" class="flex-1 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-200 transition-all">Cancel</button>
-            <button @click="saveKeyRename" class="flex-1 py-4 rounded-2xl bg-primary-600 text-white font-bold shadow-xl shadow-primary-200 dark:shadow-none hover:scale-[1.02] transition-all">Rename Key</button>
-          </div>
+        <div class="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center hover:border-primary-500/30 transition-all cursor-pointer relative group">
+          <input type="file" @change="onFileSelect" accept=".json" class="absolute inset-0 opacity-0 cursor-pointer">
+          <div class="space-y-2"><div class="text-3xl group-hover:scale-110 transition-transform">📂</div><div class="text-[9px] font-black uppercase tracking-widest text-slate-500">Drop JSON Manifest</div></div>
         </div>
+
+        <div v-if="bulkUploadData" class="p-3 bg-emerald-50 dark:bg-emerald-900/10 rounded-xl text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase text-center tracking-widest border border-emerald-100 dark:border-emerald-900/30">Data Payload Validated</div>
+        <BaseButton @click="handleBulkUpload" :loading="uploadingBulk" :disabled="!bulkUploadData" variant="primary" className="!w-full !py-4 !rounded-xl shadow-xl">Execute Import</BaseButton>
       </div>
-    </div>
+    </BaseModal>
+
+    <BaseModal :show="showNewKeyModal" title="Security Token Issued" @close="showNewKeyModal = false">
+      <div class="text-center">
+        <div class="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-6"><svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" /></svg></div>
+        <p class="text-slate-500 text-[10px] mb-6 font-medium italic">Store this unique access key securely. It will not be revealed again.</p>
+        <div class="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl flex items-center justify-between mb-8 border border-slate-100 dark:border-slate-800"><code class="text-primary-600 font-black text-[10px] font-mono break-all">{{ newKeyRaw }}</code><button @click="copyApiKey" class="ml-3 p-2 bg-white dark:bg-slate-700 rounded-lg shadow-sm hover:scale-110 transition-all border border-slate-100 dark:border-slate-600"><svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg></button></div>
+        <BaseButton @click="showNewKeyModal = false" variant="primary" className="!w-full !py-4 !rounded-xl">Acknowledged</BaseButton>
+      </div>
+    </BaseModal>
+
+    <ModerationScout 
+      v-if="isAdmin"
+      :pendingCount="translationStore.stats.globalPending"
+      @scout="scrollToPending"
+      @ignore="() => {}"
+    />
+
+    <BaseConfirm 
+      :show="confirmModal.show" 
+      :title="confirmModal.title" 
+      :message="confirmModal.message" 
+      :type="confirmModal.type" 
+      :confirmText="confirmModal.confirmText"
+      :cancelText="confirmModal.cancelText"
+      :extraText="confirmModal.extraText"
+      @confirm="() => { confirmModal.onConfirm(); confirmModal.show = false; }" 
+      @cancel="confirmModal.show = false" 
+      @extra="() => { confirmModal.onExtra(); confirmModal.show = false; }"
+    />
   </div>
 </template>
+
+<style scoped>
+.animate-in { animation: slideIn 0.3s ease-out forwards; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.pending-pulse {
+  animation: pulseHighlight 2s ease-in-out infinite;
+  z-index: 50;
+  position: relative;
+}
+
+@keyframes pulseHighlight {
+  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); border-color: rgba(59, 130, 246, 0.5); transform: scale(1); }
+  50% { box-shadow: 0 0 0 15px rgba(59, 130, 246, 0); border-color: rgba(59, 130, 246, 1); transform: scale(1.01); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); border-color: rgba(59, 130, 246, 0.5); transform: scale(1); }
+}
+</style>

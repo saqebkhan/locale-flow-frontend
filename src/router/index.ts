@@ -1,57 +1,96 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { ROUTE_NAMES } from '../constants';
+
+const routes = [
+  {
+    path: '/',
+    name: ROUTE_NAMES.LANDING,
+    component: () => import('../views/Landing.vue'),
+  },
+  {
+    path: '/login',
+    name: ROUTE_NAMES.LOGIN,
+    component: () => import('../views/Login.vue'),
+    meta: { guest: true }
+  },
+  {
+    path: '/register',
+    name: ROUTE_NAMES.REGISTER,
+    component: () => import('../views/Register.vue'),
+    meta: { guest: true }
+  },
+  // Protected Dashboard Routes (using DashboardLayout)
+  {
+    path: '/',
+    component: () => import('../layouts/DashboardLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: 'dashboard',
+        name: ROUTE_NAMES.DASHBOARD,
+        component: () => import('../views/Dashboard.vue'),
+      },
+      {
+        path: 'project/:id',
+        name: ROUTE_NAMES.PROJECT_DETAIL,
+        component: () => import('../views/ProjectDetail.vue'),
+      },
+      {
+        path: 'sdk-demo',
+        name: ROUTE_NAMES.SDK_DEMO,
+        component: () => import('../views/SDKDemo.vue'),
+      },
+      {
+        path: 'guide',
+        name: ROUTE_NAMES.GUIDE,
+        component: () => import('../views/Guide.vue'),
+      },
+    ]
+  },
+  {
+    path: '/accept-invitation',
+    name: ROUTE_NAMES.ACCEPT_INVITATION,
+    component: () => import('../views/AcceptInvitation.vue'),
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/verify-email',
+    name: ROUTE_NAMES.VERIFY_EMAIL,
+    component: () => import('../views/VerifyEmail.vue'),
+    meta: { guest: true }
+  },
+  {
+    path: '/forgot-password',
+    name: ROUTE_NAMES.FORGOT_PASSWORD,
+    component: () => import('../views/ForgotPassword.vue'),
+    meta: { guest: true }
+  },
+  {
+    path: '/reset-password',
+    name: ROUTE_NAMES.RESET_PASSWORD,
+    component: () => import('../views/ResetPassword.vue'),
+    meta: { guest: true }
+  }
+];
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    {
-      path: '/login',
-      name: 'Login',
-      component: () => import('../views/Login.vue'),
-      meta: { guest: true }
-    },
-    {
-      path: '/register',
-      name: 'Register',
-      component: () => import('../views/Register.vue'),
-      meta: { guest: true }
-    },
-    {
-      path: '/',
-      name: 'Landing',
-      component: () => import('../views/Landing.vue'),
-    },
-    {
-      path: '/dashboard',
-      name: 'Dashboard',
-      component: () => import('../views/Dashboard.vue'),
-      meta: { requiresAuth: true }
-    },
-    {
-      path: '/project/:id',
-      name: 'ProjectDetail',
-      component: () => import('../views/ProjectDetail.vue'),
-      meta: { requiresAuth: true }
-    },
-    {
-      path: '/sdk-demo',
-      name: 'SDKDemo',
-      component: () => import('../views/SDKDemo.vue'),
-    },
-    {
-      path: '/guide',
-      name: 'Guide',
-      component: () => import('../views/Guide.vue'),
-    }
-  ]
+  routes,
+  scrollBehavior() {
+    return { top: 0 };
+  }
 });
 
-router.beforeEach((to, from) => {
+router.beforeEach((to) => {
   const auth = useAuthStore();
+  
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return '/login';
-  } else if (to.meta.guest && auth.isAuthenticated) {
-    return '/dashboard';
+    return { name: ROUTE_NAMES.LOGIN };
+  }
+  
+  if (to.meta.guest && auth.isAuthenticated) {
+    return { name: ROUTE_NAMES.DASHBOARD };
   }
 });
 
