@@ -107,8 +107,13 @@ const handleSubmit = async () => {
             <router-link to="/register" class="text-primary-600 uppercase tracking-widest ml-1 hover:underline text-[10px] font-black">Create Account</router-link>
           </p>
         </div>
+
+        <!-- Legal Links -->
+        <div class="mt-8 pt-8 border-t border-slate-100 dark:border-slate-800 flex justify-center gap-6">
+          <router-link :to="{ name: ROUTE_NAMES.PRIVACY }" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-primary-500 transition-colors">Privacy Policy</router-link>
+          <router-link :to="{ name: ROUTE_NAMES.TERMS }" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-primary-500 transition-colors">Terms of Service</router-link>
+        </div>
       </div>
     </div>
-
   </div>
 </template>

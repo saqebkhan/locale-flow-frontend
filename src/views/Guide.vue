@@ -1,92 +1,136 @@
 <script setup lang="ts">
+import { ref } from 'vue';
+import DocsSidebar from '../components/project/DocsSidebar.vue';
+import SiteFooter from '../components/common/SiteFooter.vue';
+import PublicNavbar from '../components/common/PublicNavbar.vue';
 
+const activeSection = ref('intro');
 
-const steps = [
-  {
-    title: '1. Create a Project',
-    desc: 'Start by creating a project container for your translations. Define your base language and target locales in the dashboard.',
-    code: null
-  },
-  {
-    title: '2. Get Your Credentials',
-    desc: 'Each project has a unique Project ID and API Keys. Use the "Production" key for live apps and "Development" for testing.',
-    code: '// Initialize your config\nconst projectId = "65f123...";\nconst apiKey = "tp_8k2m...";'
-  },
-  {
-    title: '3. Install & Initialize SDK',
-    desc: 'Install the SDK in your project and initialize it with your credentials. You can set a default namespace.',
-    code: 'import { TranslationPlatform } from "@locale-flow/sdk";\n\nconst i18n = new TranslationPlatform({\n  projectId: "YOUR_PROJECT_ID",\n  apiKey: "YOUR_API_KEY",\n  defaultLanguage: "en",\n  defaultNamespace: "common" // Optional\n});\n\nawait i18n.loadTranslations();'
-  },
-  {
-    title: '4. Using Namespaces',
-    desc: 'Organize your translations into namespaces (e.g., auth, settings, home) to improve performance and organization. The SDK can load specific namespaces on demand.',
-    code: '// Load a specific namespace\nawait i18n.loadNamespace("auth");\n\n// Use keys from a specific namespace\ni18n.t("auth:login_title");\n\n// Or specify namespace in options\ni18n.t("welcome", { ns: "auth" });'
-  },
-  {
-    title: '5. Dynamic Content',
-    desc: 'Use the t() function to translate keys. Pass parameters for dynamic variables and handle pluralization automatically.',
-    code: '// Basic translation\ni18n.t("welcome_msg");\n\n// Dynamic variables\ni18n.t("hello_user", { name: "Alex" });\n\n// Pluralization support\ni18n.t("items_count", { count: 5 });'
-  }
-];
+const selectSection = (id: string) => {
+  activeSection.value = id;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto py-10 px-6 space-y-12">
-    <div class="flex flex-col items-center text-center space-y-4 mb-16">
-      <div class="w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-3xl flex items-center justify-center text-primary-600 mb-4 shadow-inner">
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
-      </div>
-      <h1 class="text-5xl font-black text-slate-900 dark:text-white tracking-tight">Integration Guide</h1>
-      <p class="text-slate-500 dark:text-slate-400 text-xl max-w-2xl font-medium leading-relaxed">Connect your application to LocaleFlow and start delivering global experiences in minutes.</p>
-    </div>
+  <div class="min-h-screen bg-white dark:bg-slate-950 font-sans">
+    <PublicNavbar />
 
-    <div class="grid gap-12">
-      <div v-for="(step, index) in steps" :key="index" class="relative group">
-        <div class="flex flex-col lg:flex-row gap-10 items-start">
-          <div class="flex-1 space-y-6">
-            <div class="flex items-center gap-6">
-              <div class="w-12 h-12 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-100 dark:border-slate-800 text-primary-600 flex items-center justify-center font-black text-xl shadow-sm group-hover:border-primary-500/30 transition-all duration-500">
-                {{ index + 1 }}
-              </div>
-              <h3 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">{{ step.title }}</h3>
-            </div>
-            
-            <p class="text-slate-500 dark:text-slate-400 text-lg leading-relaxed font-medium pl-2">{{ step.desc }}</p>
+    <div class="max-w-8xl mx-auto px-6 pt-32 pb-20 flex gap-16">
+      <!-- Sidebar -->
+      <DocsSidebar :activeSection="activeSection" @select="selectSection" />
+
+      <!-- Content Area -->
+      <main class="flex-1 max-w-3xl space-y-20">
+        <!-- Introduction -->
+        <section v-if="activeSection === 'intro'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">Introduction.</h1>
+          <p class="text-xl text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+            Welcome to the LocaleFlow documentation. Our platform is designed to make application localization as seamless as writing code.
+          </p>
+          <div class="p-8 bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800 rounded-3xl">
+            <h3 class="font-black text-primary-700 dark:text-primary-400 uppercase tracking-widest text-sm mb-2">The LocaleFlow Philosophy</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 font-medium">
+              We believe developers shouldn't manage JSON files. We believe translators should have a dedicated, beautiful UI. And we believe production text should be updatable in real-time.
+            </p>
           </div>
+        </section>
 
-          <div v-if="step.code" class="flex-1 w-full max-w-xl">
-            <div class="bg-slate-900 rounded-[2.5rem] p-8 overflow-hidden shadow-2xl relative border border-white/5">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-primary-500/10 rounded-full blur-3xl"></div>
-              <div class="flex gap-1.5 mb-6">
-                <div class="w-2.5 h-2.5 rounded-full bg-red-500/30"></div>
-                <div class="w-2.5 h-2.5 rounded-full bg-amber-500/30"></div>
-                <div class="w-2.5 h-2.5 rounded-full bg-green-500/30"></div>
+        <!-- Quickstart -->
+        <section v-if="activeSection === 'quickstart'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">Quickstart.</h1>
+          <div class="space-y-12">
+            <div class="space-y-4">
+              <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-widest">1. Create a Project</h3>
+              <p class="text-slate-500 font-medium">Log in to your dashboard and create a new project. You'll get a unique Project ID immediately.</p>
+            </div>
+            <div class="space-y-4">
+              <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-widest">2. Get API Keys</h3>
+              <p class="text-slate-500 font-medium">Go to the API Keys tab. Use the 'Development' key for your local work.</p>
+            </div>
+            <div class="space-y-4">
+              <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-widest">3. Install SDK</h3>
+              <div class="bg-slate-900 rounded-2xl p-6 border border-white/5 shadow-2xl">
+                <code class="text-primary-400 font-mono text-sm">npm install @locale-flow/sdk</code>
               </div>
-              <pre class="text-sm font-mono text-primary-400/90 leading-relaxed overflow-x-auto"><code>{{ step.code }}</code></pre>
             </div>
           </div>
-        </div>
-        
-        <div v-if="index !== steps.length - 1" class="absolute left-6 top-16 bottom-[-48px] w-0.5 bg-slate-100 dark:bg-slate-800/50 -z-10 hidden lg:block"></div>
-      </div>
-    </div>
+        </section>
 
-    <div class="bg-gradient-to-br from-primary-600 to-indigo-700 rounded-[3rem] p-12 text-center text-white relative overflow-hidden shadow-2xl mt-20">
-      <div class="absolute -left-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
-      <div class="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
-      
-      <h2 class="text-3xl font-black tracking-tight mb-4">Ready to go full scale?</h2>
-      <p class="text-primary-100/80 text-lg max-w-2xl mx-auto mb-10 font-medium">Download our CLI to automate your translation workflows and sync local files with LocaleFlow.</p>
-      
-      <div class="flex flex-col sm:flex-row justify-center gap-4">
-        <button class="bg-white text-primary-700 font-black px-10 py-5 rounded-2xl text-xs uppercase tracking-widest shadow-xl hover:scale-105 active:scale-95 transition-all">
-          Explore CLI Docs
-        </button>
-        <button class="bg-primary-500 text-white font-black px-10 py-5 rounded-2xl text-xs uppercase tracking-widest border border-white/20 hover:bg-primary-400 transition-all">
-          Talk to Support
-        </button>
-      </div>
+        <!-- Installation -->
+        <section v-if="activeSection === 'installation'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">Installation.</h1>
+          <p class="text-slate-500 font-medium">LocaleFlow provides a lightweight, zero-dependency SDK for JavaScript and TypeScript applications.</p>
+          <div class="space-y-6">
+            <h4 class="font-black text-xs uppercase tracking-widest text-slate-400">Using NPM</h4>
+            <div class="bg-slate-900 rounded-2xl p-6 border border-white/5">
+              <code class="text-primary-400 font-mono text-sm">npm install @locale-flow/sdk</code>
+            </div>
+            <h4 class="font-black text-xs uppercase tracking-widest text-slate-400">Using Yarn</h4>
+            <div class="bg-slate-900 rounded-2xl p-6 border border-white/5">
+              <code class="text-primary-400 font-mono text-sm">yarn add @locale-flow/sdk</code>
+            </div>
+          </div>
+        </section>
+
+        <!-- Usage -->
+        <section v-if="activeSection === 'usage'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">Translating Strings.</h1>
+          <p class="text-slate-500 font-medium">Use the <code class="text-primary-500">t()</code> function to access your translations anywhere in your app.</p>
+          <div class="bg-slate-900 rounded-3xl p-8 border border-white/5 shadow-2xl space-y-6">
+            <pre class="font-mono text-sm text-primary-400 leading-relaxed overflow-x-auto">
+<span class="text-slate-500">// Basic Usage</span>
+sdk.<span class="text-white">t</span>(<span class="text-emerald-400">'home.welcome_title'</span>);
+
+<span class="text-slate-500">// With Variables</span>
+sdk.<span class="text-white">t</span>(<span class="text-emerald-400">'common.hello'</span>, { name: <span class="text-emerald-400">'Alex'</span> });
+
+<span class="text-slate-500">// Explicit Namespace</span>
+sdk.<span class="text-white">t</span>(<span class="text-emerald-400">'login_button'</span>, { ns: <span class="text-emerald-400">'auth'</span> });
+            </pre>
+          </div>
+        </section>
+
+        <!-- Governance -->
+        <section v-if="activeSection === 'governance'" class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">Environment Governance.</h1>
+          <p class="text-slate-500 font-medium leading-relaxed">
+            LocaleFlow allows you to mark specific environments as **Restricted**. This is a powerful feature for teams that need strict quality control over production content.
+          </p>
+          <div class="grid gap-6">
+            <div class="p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+              <h4 class="font-black text-slate-900 dark:text-white uppercase tracking-widest text-sm mb-4">How it works</h4>
+              <ul class="space-y-4 text-sm text-slate-500 font-medium">
+                <li class="flex items-start gap-3">
+                  <span class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center text-[10px] shrink-0 mt-0.5">1</span>
+                  An Editor suggests a change in a Restricted environment.
+                </li>
+                <li class="flex items-start gap-3">
+                  <span class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center text-[10px] shrink-0 mt-0.5">2</span>
+                  The change is held in a 'Pending Approval' state.
+                </li>
+                <li class="flex items-start gap-3">
+                  <span class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center text-[10px] shrink-0 mt-0.5">3</span>
+                  An Admin reviews the change using the Moderation Scout.
+                </li>
+                <li class="flex items-start gap-3">
+                  <span class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center text-[10px] shrink-0 mt-0.5">4</span>
+                  Once approved, the change is instantly delivered via OTA.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Fallback message for missing sections -->
+        <section v-if="!['intro', 'quickstart', 'installation', 'usage', 'governance'].includes(activeSection)" class="py-20 text-center space-y-6">
+          <div class="text-6xl mb-6">🚧</div>
+          <h2 class="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-widest italic">Section Under Construction</h2>
+          <p class="text-slate-500 font-medium">We're working hard to document every pixel of LocaleFlow. Stay tuned!</p>
+        </section>
+      </main>
     </div>
+    <SiteFooter />
   </div>
 </template>
 

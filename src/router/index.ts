@@ -20,6 +20,41 @@ const routes = [
     component: () => import('../views/Register.vue'),
     meta: { guest: true }
   },
+  {
+    path: '/how-it-works',
+    name: ROUTE_NAMES.HOW_IT_WORKS,
+    component: () => import('../views/HowItWorks.vue'),
+  },
+  {
+    path: '/pricing',
+    name: ROUTE_NAMES.PRICING,
+    component: () => import('../views/PricingDetail.vue'),
+  },
+  {
+    path: '/features',
+    name: ROUTE_NAMES.FEATURES,
+    component: () => import('../views/FeaturesDetail.vue'),
+  },
+  {
+    path: '/ai-localization',
+    name: ROUTE_NAMES.AI_LOCALIZATION,
+    component: () => import('../views/AiLocalization.vue'),
+  },
+  {
+    path: '/docs',
+    name: ROUTE_NAMES.GUIDE,
+    component: () => import('../views/Guide.vue'),
+  },
+  {
+    path: '/privacy',
+    name: ROUTE_NAMES.PRIVACY,
+    component: () => import('../views/PrivacyPolicy.vue'),
+  },
+  {
+    path: '/terms',
+    name: ROUTE_NAMES.TERMS,
+    component: () => import('../views/TermsOfService.vue'),
+  },
   // Protected Dashboard Routes (using DashboardLayout)
   {
     path: '/',
@@ -40,11 +75,6 @@ const routes = [
         path: 'sdk-demo',
         name: ROUTE_NAMES.SDK_DEMO,
         component: () => import('../views/SDKDemo.vue'),
-      },
-      {
-        path: 'guide',
-        name: ROUTE_NAMES.GUIDE,
-        component: () => import('../views/Guide.vue'),
       },
     ]
   },
