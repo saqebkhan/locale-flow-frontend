@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { useNotificationStore } from '../../stores/notification';
 import BaseButton from '../common/BaseButton.vue';
 import type { ApiKeyEntry, Project } from '../../types';
+import { t } from '../../services/i18n';
 
 const props = defineProps<{
   keys: ApiKeyEntry[];
@@ -33,7 +34,7 @@ const toggleKeyVisibility = (id: string | undefined) => {
 const copyToClipboard = (text: string | undefined) => {
   if (!text) return;
   navigator.clipboard.writeText(text);
-  notifications.success('API Key copied to clipboard');
+  notifications.success(t('apikey:copied_clipboard'));
 };
 </script>
 
@@ -42,11 +43,11 @@ const copyToClipboard = (text: string | undefined) => {
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm">
       <div class="flex justify-between items-center mb-10">
         <div>
-          <h2 class="text-3xl font-black italic tracking-tighter">SDK Environments</h2>
-          <p class="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mt-1">Enterprise API Key Management</p>
+          <h2 class="text-3xl font-black italic tracking-tighter">{{ t('apikey:sdk_envs') }}</h2>
+          <p class="text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] mt-1">{{ t('apikey:api_key_management') }}</p>
         </div>
         <div class="flex gap-2">
-          <span class="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full text-[9px] font-black uppercase text-slate-500">v2.0 Protocol</span>
+          <span class="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full text-[9px] font-black uppercase text-slate-500">{{ t('apikey:protocol_version') }}</span>
         </div>
       </div>
 
@@ -69,7 +70,7 @@ const copyToClipboard = (text: string | undefined) => {
             </span>
             <div v-if="envKey.status === 'ACTIVE'" class="flex items-center gap-1">
               <div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
-              <span class="text-[9px] font-black uppercase text-green-600">Active</span>
+              <span class="text-[9px] font-black uppercase text-green-600">{{ t('apikey:active') }}</span>
             </div>
           </div>
 
@@ -78,7 +79,7 @@ const copyToClipboard = (text: string | undefined) => {
             <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-4 text-slate-400">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
             </div>
-            <h3 class="font-black italic text-slate-400 mb-6">Not Provisioned</h3>
+            <h3 class="font-black italic text-slate-400 mb-6">{{ t('apikey:not_provisioned') }}</h3>
             <BaseButton 
               v-if="isAdmin"
               :loading="generatingKey"
@@ -86,20 +87,22 @@ const copyToClipboard = (text: string | undefined) => {
               variant="primary"
               className="!w-full !py-3 !rounded-xl"
             >
-              Initialize Key
+              {{ t('apikey:initialize_key') }}
             </BaseButton>
           </div>
 
           <div v-else class="space-y-6">
             <div class="flex flex-col">
-              <span class="text-[9px] font-black uppercase text-slate-400 mb-1">Key Permissions</span>
+              <span class="text-[9px] font-black uppercase text-slate-400 mb-1">{{ t('apikey:key_permissions') }}</span>
               <span class="text-xs font-black italic">{{ envKey.permission || 'READ_ONLY' }}</span>
             </div>
 
             <div class="space-y-2">
               <div class="flex justify-between items-end">
-                <span class="text-[9px] font-black uppercase text-slate-400">Access Key</span>
-                <span v-if="envKey.lastUsedAt" class="text-[8px] text-slate-400">Last used: {{ new Date(envKey.lastUsedAt).toLocaleDateString() }}</span>
+                <span class="text-[9px] font-black uppercase text-slate-400">{{ t('apikey:access_key') }}</span>
+                <span v-if="envKey.lastUsedAt" class="text-[8px] text-slate-400">
+                  {{ t('apikey:last_used', { date: new Date(envKey.lastUsedAt).toLocaleDateString() }) }}
+                </span>
               </div>
               <div class="relative group/code">
                 <code class="block text-[11px] font-mono bg-slate-50 dark:bg-slate-950 px-4 py-4 rounded-2xl border border-slate-100 dark:border-slate-800 truncate shadow-inner">

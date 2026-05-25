@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/auth';
 import { useTranslationStore } from '../stores/translation';
 import { useNotificationStore } from '../stores/notification';
 import { projectService } from '../services/projectService';
+import { initializeSdk } from '../services/i18n';
 import { ROLES } from '../constants';
 
 export const useProjectSettings = (projectId: string, triggerConfirm: (config: any) => void) => {
@@ -33,6 +34,11 @@ export const useProjectSettings = (projectId: string, triggerConfirm: (config: a
       project.value = pRes.data;
       keys.value = kRes.data;
       members.value = mRes.data;
+      
+      const activeKey = kRes.data.find((k: any) => k.status === 'ACTIVE')?.key || kRes.data[0]?.key;
+      if (activeKey) {
+        initializeSdk(projectId, activeKey);
+      }
       
       const currentUserMembership = mRes.data.find((m: any) => m.userId?._id === auth.user?._id);
       const role = currentUserMembership?.role || (pRes.data.owner === auth.user?._id ? ROLES.OWNER : ROLES.VIEWER);
@@ -127,14 +133,30 @@ export const useProjectSettings = (projectId: string, triggerConfirm: (config: a
     });
   };
 
-  const toggleEnvironmentRestriction = async (name: string, restrict: boolean) => {
-    try {
-      await projectService.toggleEnvironmentRestriction(projectId, name, restrict);
-      notifications.success(`Environment "${name}" is now ${restrict ? 'restricted' : 'unrestricted'}`);
-      await fetchProjectData();
-    } catch (err: any) {
-      notifications.error(err.response?.data?.message || 'Failed to update environment restriction');
-    }
+  const toggleEnvironmentRestriction = (name: string, restrict: boolean) => {
+    const title = restrict 
+      ? `Restrict "${name}" Environment?` 
+      : `Remove Restriction on "${name}"?`;
+      
+    const message = restrict
+      ? `Enabling restriction adds a strong governance layer to the "${name}" stage. Only project Admins and Owners will be able to directly add, edit, or remove translations. Contributions from Editors will enter a "Pending Approval" state and will require explicit administrator approval before they are published.`
+      : `Removing restriction on "${name}" permits Editors to add, edit, or remove translations directly without requiring any administrator approval.`;
+
+    triggerConfirm({
+      title,
+      message,
+      confirmText: restrict ? 'Enable Restriction' : 'Remove Restriction',
+      type: restrict ? 'warning' : 'danger',
+      onConfirm: async () => {
+        try {
+          await projectService.toggleEnvironmentRestriction(projectId, name, restrict);
+          notifications.success(`Environment "${name}" is now ${restrict ? 'restricted' : 'unrestricted'}`);
+          await fetchProjectData();
+        } catch (err: any) {
+          notifications.error(err.response?.data?.message || 'Failed to update environment restriction');
+        }
+      }
+    });
   };
 
   const updateMemberRole = async ({ memberId, newRole }: { memberId: string, newRole: string }) => {

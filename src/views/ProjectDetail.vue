@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router';
 import { useTranslationStore } from '../stores/translation';
 import { useNotificationStore } from '../stores/notification';
 
-import { LANGUAGES } from '../utils/languages';
+import { LANGUAGES, getCountryCode } from '../utils/languages';
 import { DEFAULT_NAMESPACE } from '../constants';
 
 // Composables
@@ -26,6 +26,7 @@ const ApiKeyWorkspace = defineAsyncComponent(() => import('../components/project
 const SettingsWorkspace = defineAsyncComponent(() => import('../components/project/SettingsWorkspace.vue'));
 const ModerationScout = defineAsyncComponent(() => import('../components/project/ModerationScout.vue'));
 const MissingKeysWorkspace = defineAsyncComponent(() => import('../components/project/MissingKeysWorkspace.vue'));
+const LogsSettingsSection = defineAsyncComponent(() => import('../components/project/LogsSettingsSection.vue'));
 
 const route = useRoute();
 const translationStore = useTranslationStore();
@@ -34,7 +35,7 @@ const projectId = route.params.id as string;
 
 
 // --- GLOBAL UI STATE ---
-const activeTab = ref<'translations' | 'keys' | 'settings' | 'gap-analysis'>('translations');
+const activeTab = ref<'translations' | 'keys' | 'settings' | 'gap-analysis' | 'audit'>('translations');
 const showEditModal = ref(false);
 const showEditKeyModal = ref(false);
 const showAddKeyModal = ref(false);
@@ -109,17 +110,24 @@ const newTranslation = ref({ language: '', namespace: DEFAULT_NAMESPACE, key: ''
 const editingTranslation = ref<any>(null);
 const editingKey = ref({ oldKey: '', newKey: '' });
 const bulkUploadData = ref('');
+const bulkParsedData = ref<Record<string, Record<string, string>> | null>(null);
+const bulkUnknownLangs = ref<string[]>([]);
+const bulkImportStep = ref<'upload' | 'confirm-langs'>('upload');
 
 watch(() => route.query.tab, (newTab) => {
   if (newTab) activeTab.value = newTab as any;
 }, { immediate: true });
 
 const languageOptions = computed(() => [
-  ...(project.value?.languages || []).map((lang: string) => ({
-    value: lang,
-    label: LANGUAGES.find(l => l.code === lang)?.name || lang,
-    description: lang.toUpperCase()
-  }))
+  ...(project.value?.languages || []).map((lang: string) => {
+    const name = LANGUAGES.find(l => l.code === lang)?.name || lang;
+    return {
+      value: lang,
+      label: name,
+      flag: getCountryCode(lang),
+      description: lang.toUpperCase()
+    };
+  })
 ]);
 
 onMounted(() => {
@@ -146,19 +154,58 @@ const updateTranslation = async () => {
   if (success) showEditModal.value = false;
 };
 
-const handleBulkUpload = async () => {
-  const success = await handleBulkUploadAction(bulkUploadData.value, translationStore.activeEnvironment);
-  if (success) {
-    showBulkUploadModal.value = false;
-    bulkUploadData.value = '';
-  }
+const resetBulkModal = () => {
+  showBulkUploadModal.value = false;
+  bulkUploadData.value = '';
+  bulkParsedData.value = null;
+  bulkUnknownLangs.value = [];
+  bulkImportStep.value = 'upload';
+};
+
+const handleBulkUpload = async (newLangs: string[] = []) => {
+  const success = await handleBulkUploadAction(
+    bulkUploadData.value,
+    translationStore.activeEnvironment,
+    newLangs,
+    fetchProjectData
+  );
+  if (success) resetBulkModal();
+};
+
+const executeBulkImport = () => {
+  // Called when user clicks 'Execute Import' with no unknown language conflict
+  handleBulkUpload([]);
+};
+
+const confirmAddLanguagesAndImport = () => {
+  // Called when user clicks 'Add Languages & Import' after conflict detection
+  handleBulkUpload(bulkUnknownLangs.value);
 };
 
 const onFileSelect = (e: any) => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => bulkUploadData.value = ev.target?.result as string;
+  reader.onload = (ev) => {
+    const raw = ev.target?.result as string;
+    bulkUploadData.value = raw;
+    // --- BUG FIX 3: Detect unknown languages in the JSON ---
+    try {
+      const parsed = JSON.parse(raw);
+      bulkParsedData.value = parsed;
+      const projectLangs: string[] = project.value?.languages || [];
+      const jsonLangs = Object.keys(parsed);
+      const unknowns = jsonLangs.filter(l => !projectLangs.includes(l));
+      bulkUnknownLangs.value = unknowns;
+      // If unknown languages found, advance to confirmation step
+      if (unknowns.length > 0) {
+        bulkImportStep.value = 'confirm-langs';
+      }
+    } catch {
+      bulkUnknownLangs.value = [];
+      bulkImportStep.value = 'upload';
+    }
+  };
   reader.readAsText(file);
 };
 
@@ -316,6 +363,14 @@ const stats = computed(() => translationStore.stats);
                 @create-key="resolveMissingKey"
                 @resolve-content="handleResolveContent"
               />
+
+              <LogsSettingsSection 
+                v-else-if="activeTab === 'audit' && project"
+                :projectId="projectId"
+                :isAdmin="isAdmin"
+                :project="project"
+                :members="members"
+              />
             </div>
           </template>
           <template #fallback>
@@ -380,34 +435,70 @@ const stats = computed(() => translationStore.stats);
       </div>
     </BaseModal>
 
-    <BaseModal :show="showBulkUploadModal" title="Project Intelligence Import" @close="showBulkUploadModal = false">
+    <BaseModal :show="showBulkUploadModal" title="Project Intelligence Import" @close="resetBulkModal">
       <div class="space-y-6">
-        <div class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800 text-[9px] text-indigo-700 dark:text-indigo-300 leading-relaxed italic uppercase font-black tracking-widest">Import a structured JSON manifest to bulk-populate translations.</div>
-        <div class="space-y-2">
-          <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Expected Manifest Schema</label>
-          <div class="p-4 bg-slate-900 rounded-xl font-mono text-[9px] text-primary-400 overflow-x-auto border border-slate-800 shadow-inner">
-<pre>
-{
-  "en": {
-    "auth.login.title": "Welcome Back",
-    "common.actions.save": "Save Changes"
-  },
-  "fr": {
-    "auth.login.title": "Bienvenue",
-    "common.actions.save": "Enregistrer"
-  }
-}
-</pre>
+
+        <!-- STEP 1: Upload -->
+        <template v-if="bulkImportStep === 'upload'">
+          <div class="p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800 text-[9px] text-indigo-700 dark:text-indigo-300 leading-relaxed italic uppercase font-black tracking-widest">Import a structured JSON manifest to bulk-populate translations. Duplicate keys will be merged automatically.</div>
+          <div class="space-y-2">
+            <label class="text-[9px] font-black uppercase text-slate-400 ml-1 tracking-widest">Expected Manifest Schema</label>
+            <div class="p-4 bg-slate-900 rounded-xl font-mono text-[9px] text-primary-400 overflow-x-auto border border-slate-800 shadow-inner">
+<pre>{
+  "en": { "nav:home": "Home", "auth.login.title": "Welcome Back" },
+  "fr": { "nav:home": "Accueil", "auth.login.title": "Bienvenue" }
+}</pre>
+            </div>
           </div>
-        </div>
 
-        <div class="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center hover:border-primary-500/30 transition-all cursor-pointer relative group">
-          <input type="file" @change="onFileSelect" accept=".json" class="absolute inset-0 opacity-0 cursor-pointer">
-          <div class="space-y-2"><div class="text-3xl group-hover:scale-110 transition-transform">📂</div><div class="text-[9px] font-black uppercase tracking-widest text-slate-500">Drop JSON Manifest</div></div>
-        </div>
+          <div class="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center hover:border-primary-500/30 transition-all cursor-pointer relative group">
+            <input type="file" @change="onFileSelect" accept=".json" class="absolute inset-0 opacity-0 cursor-pointer">
+            <div class="space-y-2">
+              <div class="text-3xl group-hover:scale-110 transition-transform">📂</div>
+              <div class="text-[9px] font-black uppercase tracking-widest text-slate-500">Drop or Click to Select JSON Manifest</div>
+            </div>
+          </div>
 
-        <div v-if="bulkUploadData" class="p-3 bg-emerald-50 dark:bg-emerald-900/10 rounded-xl text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase text-center tracking-widest border border-emerald-100 dark:border-emerald-900/30">Data Payload Validated</div>
-        <BaseButton @click="handleBulkUpload" :loading="uploadingBulk" :disabled="!bulkUploadData" variant="primary" className="!w-full !py-4 !rounded-xl shadow-xl">Execute Import</BaseButton>
+          <div v-if="bulkUploadData && bulkUnknownLangs.length === 0" class="p-3 bg-emerald-50 dark:bg-emerald-900/10 rounded-xl text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase text-center tracking-widest border border-emerald-100 dark:border-emerald-900/30">✅ Data Payload Validated — All Languages Recognized</div>
+
+          <BaseButton @click="executeBulkImport" :loading="uploadingBulk" :disabled="!bulkUploadData || bulkUnknownLangs.length > 0" variant="primary" className="!w-full !py-4 !rounded-xl shadow-xl">Execute Import</BaseButton>
+        </template>
+
+        <!-- STEP 2: Unknown Language Conflict Review -->
+        <template v-if="bulkImportStep === 'confirm-langs'">
+          <div class="p-5 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-200 dark:border-amber-700 space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="text-2xl">⚠️</div>
+              <div>
+                <div class="text-sm font-black text-amber-800 dark:text-amber-300">Unknown Languages Detected</div>
+                <div class="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5">Your JSON contains languages not currently registered in this project.</div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Languages found in JSON but not in project:</div>
+              <div class="flex flex-wrap gap-2">
+                <span
+                  v-for="lang in bulkUnknownLangs"
+                  :key="lang"
+                  class="px-3 py-1.5 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 rounded-lg text-[10px] font-black uppercase tracking-widest border border-amber-200 dark:border-amber-700"
+                >
+                  {{ lang }}
+                </span>
+              </div>
+            </div>
+
+            <div class="text-[9px] text-amber-700 dark:text-amber-400 italic">
+              If you click "Add Languages &amp; Import", these languages will be registered to your project and all their keys will be imported. This cannot be undone easily.
+            </div>
+          </div>
+
+          <div class="flex gap-3">
+            <BaseButton @click="resetBulkModal" variant="secondary" className="!flex-1 !py-4 !rounded-xl">Cancel Import</BaseButton>
+            <BaseButton @click="confirmAddLanguagesAndImport" :loading="uploadingBulk" variant="primary" className="!flex-1 !py-4 !rounded-xl shadow-xl shadow-amber-500/20">Add Languages &amp; Import</BaseButton>
+          </div>
+        </template>
+
       </div>
     </BaseModal>
 

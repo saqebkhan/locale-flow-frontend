@@ -14,8 +14,9 @@ const token = route.query.token as string;
 
 const loading = ref(true);
 const invitation = ref<any>(null);
-const name = ref('');
+const username = ref('');
 const password = ref('');
+const confirmPassword = ref('');
 const joining = ref(false);
 const error = ref<string | null>(null);
 
@@ -45,8 +46,8 @@ const fetchInviteDetails = async () => {
 
 const handleJoin = async () => {
   if (!auth.isAuthenticated) {
-    if (!name.value) {
-      notifications.warning('Please enter your full name');
+    if (!username.value) {
+      notifications.warning('Please enter a username');
       return;
     }
     if (!password.value) {
@@ -55,6 +56,10 @@ const handleJoin = async () => {
     }
     if (password.value.length < 6) {
       notifications.error('Password must be at least 6 characters long');
+      return;
+    }
+    if (password.value !== confirmPassword.value) {
+      notifications.error('Passwords do not match');
       return;
     }
   }
@@ -68,7 +73,7 @@ const handleJoin = async () => {
       router.push({ name: ROUTE_NAMES.PROJECT_DETAIL, params: { id: data.projectId } });
     } else {
       // If new user, use the join endpoint which handles registration + accept
-      const { data } = await projectService.joinByInvitation(token, name.value, password.value);
+      const { data } = await projectService.joinByInvitation(token, username.value, password.value);
       
       // Log them in immediately
       auth.user = data.user;
@@ -76,7 +81,7 @@ const handleJoin = async () => {
       localStorage.setItem('user', JSON.stringify(data.user));
       localStorage.setItem('token', data.user.token);
       
-      notifications.success(`Welcome to the team, ${data.user.name}!`);
+      notifications.success(`Welcome to the team, ${data.user.username}!`);
       router.push({ name: ROUTE_NAMES.PROJECT_DETAIL, params: { id: data.projectId } });
     }
   } catch (err: any) {
@@ -151,16 +156,16 @@ onMounted(() => {
           <!-- New User Form -->
           <div v-if="!auth.isAuthenticated" class="space-y-4">
             <div class="space-y-2">
-              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Full Name</label>
+              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Username</label>
               <input 
-                v-model="name" 
+                v-model="username" 
                 type="text" 
-                placeholder="John Doe"
+                placeholder="yourusername"
                 class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-primary-500/20 outline-none transition-all font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600"
               >
             </div>
             <div class="space-y-2">
-              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Create a Password</label>
+              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Create a strong password</label>
               <div class="relative group">
                 <input 
                   v-model="password" 
@@ -177,6 +182,15 @@ onMounted(() => {
                   <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                 </button>
               </div>
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Confirm password</label>
+              <input 
+                v-model="confirmPassword" 
+                :type="showPassword ? 'text' : 'password'" 
+                placeholder="Confirm your password"
+                class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-primary-500/20 outline-none transition-all font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600"
+              >
             </div>
           </div>
 

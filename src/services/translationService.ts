@@ -22,7 +22,9 @@ export interface BulkUploadPayload {
   projectId: string;
   environment?: string;
   data: Record<string, Record<string, string>>;
+  newLanguagesToRegister?: string[];
 }
+
 
 export interface RejectOptions {
   deleteRecord?: boolean;
@@ -146,4 +148,25 @@ export const translationService = {
    */
   duplicateKey: (projectId: string, payload: { key: string, namespace: string, sourceEnv: string, targetEnv: string }) =>
     api.post<MessageResponse>(`/projects/${projectId}/duplicate-key`, payload),
+
+  /**
+   * Fetch audit history for a single translation entity.
+   * GET /audit/translation/:id
+   */
+  getHistory: (entityId: string) =>
+    api.get<{ logs: any[] }>(`/audit/translation/${entityId}`),
+
+  /**
+   * Fetch project-wide audit logs with cursor pagination and optional filters.
+   * GET /audit/project/:projectId
+   */
+  getProjectLogs: (projectId: string, params: Record<string, any> = {}) =>
+    api.get<{ logs: any[], hasMore: boolean, nextCursor: string | null }>(`/audit/project/${projectId}`, { params }),
+
+  /**
+   * Fetch system-wide audit logs (admin only).
+   * GET /audit/app
+   */
+  getAppLogs: (params: Record<string, any> = {}) =>
+    api.get<{ logs: any[], hasMore: boolean, nextCursor: string | null }>(`/audit/app`, { params }),
 };

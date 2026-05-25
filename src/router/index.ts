@@ -55,6 +55,31 @@ const routes = [
     name: ROUTE_NAMES.TERMS,
     component: () => import('../views/TermsOfService.vue'),
   },
+  {
+    path: '/cookie-policy',
+    name: ROUTE_NAMES.COOKIE_POLICY,
+    component: () => import('../views/CookiePolicy.vue'),
+  },
+  {
+    path: '/security',
+    name: ROUTE_NAMES.SECURITY,
+    component: () => import('../views/SecurityPolicy.vue'),
+  },
+  {
+    path: '/compare/:target',
+    name: ROUTE_NAMES.COMPARE,
+    component: () => import('../views/Compare.vue'),
+  },
+  {
+    path: '/api-reference',
+    name: ROUTE_NAMES.API_REFERENCE,
+    component: () => import('../views/ApiReference.vue'),
+  },
+  {
+    path: '/cli-tool',
+    name: ROUTE_NAMES.CLI_TOOL,
+    component: () => import('../views/CliTool.vue'),
+  },
   // Protected Dashboard Routes (using DashboardLayout)
   {
     path: '/',
@@ -71,6 +96,19 @@ const routes = [
         name: ROUTE_NAMES.PROJECT_DETAIL,
         component: () => import('../views/ProjectDetail.vue'),
       },
+      {
+        path: 'admin/logs',
+        name: ROUTE_NAMES.ADMIN_LOGS,
+        component: () => import('../views/AdminLogs.vue'),
+        meta: { requiresAdmin: true }
+      },
+    ]
+  },
+  // Public/Optional Routes (using DashboardLayout)
+  {
+    path: '/',
+    component: () => import('../layouts/DashboardLayout.vue'),
+    children: [
       {
         path: 'sdk-demo',
         name: ROUTE_NAMES.SDK_DEMO,
@@ -120,6 +158,10 @@ router.beforeEach((to) => {
   }
   
   if (to.meta.guest && auth.isAuthenticated) {
+    return { name: ROUTE_NAMES.DASHBOARD };
+  }
+
+  if (to.meta.requiresAdmin && auth.user?.role !== 'ADMIN') {
     return { name: ROUTE_NAMES.DASHBOARD };
   }
 });

@@ -97,7 +97,9 @@ export const useTranslationActions = (
   };
 
   const aiTranslateKey = async (group: any) => {
-    const sourceTranslation = group.values.find((v: any) => v.value) || group.values[0];
+    const sourceTranslation = group.values.find(
+      (v: any) => !v.isMissingTranslation && v.value && v.value !== 'Missing translation...' && v.value.trim() !== ''
+    );
     
     if (!sourceTranslation?.value) {
       notifications.warning('Source value required. Please fill at least one language.');
@@ -105,7 +107,9 @@ export const useTranslationActions = (
     }
 
     const targetLanguages = project.value.languages.filter(
-      (lang: string) => !group.values.some((v: any) => v.language === lang && v.value)
+      (lang: string) => !group.values.some(
+        (v: any) => v.language === lang && !v.isMissingTranslation && v.value && v.value !== 'Missing translation...' && v.value.trim() !== ''
+      )
     );
 
     if (targetLanguages.length === 0) {
@@ -124,7 +128,7 @@ export const useTranslationActions = (
       for (const [lang, value] of Object.entries(data)) {
         const existing = group.values.find((v: any) => v.language === lang);
         
-        if (existing) {
+        if (existing && !existing.isMissingTranslation) {
           await translationStore.updateTranslation(existing._id, value as string, 'AI_SUGGESTED');
         } else {
           await translationStore.saveTranslation(projectId, {
@@ -177,24 +181,39 @@ export const useTranslationActions = (
     }
   };
 
-  const handleBulkUpload = async (bulkUploadData: string, activeEnvironment: string) => {
+  const handleBulkUpload = async (
+    bulkUploadData: string,
+    activeEnvironment: string,
+    newLanguagesToRegister: string[] = [],
+    fetchProjectData?: () => Promise<void>
+  ) => {
     uploadingBulk.value = true;
     try {
-      await translationService.bulkUpload({
+      const parsed = JSON.parse(bulkUploadData);
+      const res = await translationService.bulkUpload({
         projectId,
-        data: JSON.parse(bulkUploadData),
-        environment: activeEnvironment
+        data: parsed,
+        environment: activeEnvironment,
+        newLanguagesToRegister,
       });
-      notifications.success('Bulk upload complete!');
+      const { insertedCount, updatedCount, newLanguagesRegistered } = res.data as any;
+      const parts = [];
+      if (insertedCount > 0) parts.push(`${insertedCount} new keys imported`);
+      if (updatedCount > 0) parts.push(`${updatedCount} keys merged`);
+      if (newLanguagesRegistered?.length > 0) parts.push(`${newLanguagesRegistered.length} language(s) registered`);
+      notifications.success('✅ Bulk upload complete! ' + (parts.join(', ') || ''));
+      // Refresh both translations and project data (so new languages appear in filter dropdowns)
       await translationStore.fetchTranslations(projectId);
+      if (fetchProjectData) await fetchProjectData();
       return true;
-    } catch (err) {
-      notifications.error('Bulk upload failed');
+    } catch (err: any) {
+      notifications.error(err.response?.data?.message || 'Bulk upload failed');
       return false;
     } finally {
       uploadingBulk.value = false;
     }
   };
+
 
   const saveTranslation = async (newTranslation: any) => {
     if (!newTranslation.key || !newTranslation.value || !newTranslation.language) {

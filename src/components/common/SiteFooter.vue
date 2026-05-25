@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ROUTE_NAMES } from '../../constants';
+import { t } from '../../services/i18n';
 </script>
 
 <template>
@@ -13,7 +14,7 @@ import { ROUTE_NAMES } from '../../constants';
             <span class="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">LocaleFlow</span>
           </div>
           <p class="max-w-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium text-sm">
-            The world's first localization platform built specifically for modern engineering teams. Real-time, cloud-native, and developer-obsessed.
+            {{ t('footer:desc') }}
           </p>
           <div class="flex items-center gap-4">
             <a href="#" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-primary-500 hover:text-white transition-all"><i class="fab fa-twitter"></i></a>
@@ -24,45 +25,45 @@ import { ROUTE_NAMES } from '../../constants';
 
         <!-- Product -->
         <div class="space-y-6">
-          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">Product</h4>
+          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">{{ t('footer:header_product') }}</h4>
           <ul class="space-y-4 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <li><router-link :to="{ name: ROUTE_NAMES.FEATURES }" class="hover:text-primary-600 transition-colors">Features</router-link></li>
-            <li><router-link :to="{ name: ROUTE_NAMES.HOW_IT_WORKS }" class="hover:text-primary-600 transition-colors">How it Works</router-link></li>
-            <li><router-link :to="{ name: ROUTE_NAMES.AI_LOCALIZATION }" class="hover:text-primary-600 transition-colors">AI Logic</router-link></li>
-            <li><router-link :to="{ name: ROUTE_NAMES.PRICING }" class="hover:text-primary-600 transition-colors">Pricing</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.FEATURES }" class="hover:text-primary-600 transition-colors">{{ t('nav:features') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.HOW_IT_WORKS }" class="hover:text-primary-600 transition-colors">{{ t('nav:how_it_works') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.AI_LOCALIZATION }" class="hover:text-primary-600 transition-colors">{{ t('footer:feat_ai_logic') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.PRICING }" class="hover:text-primary-600 transition-colors">{{ t('nav:pricing') }}</router-link></li>
           </ul>
         </div>
 
         <!-- Resources -->
         <div class="space-y-6">
-          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">Resources</h4>
+          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">{{ t('footer:header_resources') }}</h4>
           <ul class="space-y-4 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <li><router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="hover:text-primary-600 transition-colors">Documentation</router-link></li>
-            <li><router-link :to="{ name: ROUTE_NAMES.SDK_DEMO }" class="hover:text-primary-600 transition-colors">SDK Demo</router-link></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">API Reference</a></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">CLI Tool</a></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="hover:text-primary-600 transition-colors">{{ t('common:read_documentation') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.SDK_DEMO }" class="hover:text-primary-600 transition-colors">{{ t('nav:docs') }} Demo</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.API_REFERENCE }" class="hover:text-primary-600 transition-colors">API Reference</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.CLI_TOOL }" class="hover:text-primary-600 transition-colors">{{ t('footer:cli_tool') }}</router-link></li>
           </ul>
         </div>
 
         <!-- Compare -->
         <div class="space-y-6">
-          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">Compare</h4>
+          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">{{ t('footer:header_compare') }}</h4>
           <ul class="space-y-4 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <li><a href="#" class="hover:text-primary-600 transition-colors">vs. Locize</a></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">vs. Lokalise</a></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">vs. Phrase</a></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">vs. Crowdin</a></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.COMPARE, params: { target: 'locize' } }" class="hover:text-primary-600 transition-colors">vs. Locize</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.COMPARE, params: { target: 'lokalise' } }" class="hover:text-primary-600 transition-colors">vs. Lokalise</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.COMPARE, params: { target: 'phrase' } }" class="hover:text-primary-600 transition-colors">vs. Phrase</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.COMPARE, params: { target: 'crowdin' } }" class="hover:text-primary-600 transition-colors">vs. Crowdin</router-link></li>
           </ul>
         </div>
 
         <!-- Legal -->
         <div class="space-y-6">
-          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">Legal</h4>
+          <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-900 dark:text-white">{{ t('footer:header_legal') }}</h4>
           <ul class="space-y-4 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <li><router-link :to="{ name: ROUTE_NAMES.PRIVACY }" class="hover:text-primary-600 transition-colors">Privacy Policy</router-link></li>
-            <li><router-link :to="{ name: ROUTE_NAMES.TERMS }" class="hover:text-primary-600 transition-colors">Terms of Service</router-link></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">Cookie Policy</a></li>
-            <li><a href="#" class="hover:text-primary-600 transition-colors">Security</a></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.PRIVACY }" class="hover:text-primary-600 transition-colors">{{ t('privacy:title') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.TERMS }" class="hover:text-primary-600 transition-colors">{{ t('terms:title') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.COOKIE_POLICY }" class="hover:text-primary-600 transition-colors">{{ t('footer:cookie_policy') }}</router-link></li>
+            <li><router-link :to="{ name: ROUTE_NAMES.SECURITY }" class="hover:text-primary-600 transition-colors">{{ t('footer:security') }}</router-link></li>
           </ul>
         </div>
       </div>
@@ -73,7 +74,7 @@ import { ROUTE_NAMES } from '../../constants';
           <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">© 2026 LocaleFlow Inc.</p>
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Systems Operational</span>
+            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">{{ t('footer:systems_operational') }}</span>
           </div>
         </div>
         <div class="flex items-center gap-8 text-[10px] font-black text-slate-400 uppercase tracking-widest">

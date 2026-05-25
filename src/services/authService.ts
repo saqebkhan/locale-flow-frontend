@@ -9,18 +9,18 @@ import type { AuthUser, MessageResponse } from '../types';
 
 export const authService = {
   /**
-   * Login with email and password.
+   * Login with username and password.
    * POST /auth/login
    */
-  login: (email: string, password: string) =>
-    api.post<AuthUser>('/auth/login', { email, password }),
+  login: (username: string, password: string) =>
+    api.post<AuthUser>('/auth/login', { username, password }),
 
   /**
    * Register a new user account.
    * POST /auth/register
    */
-  register: (email: string, password: string, name: string) =>
-    api.post<MessageResponse>('/auth/register', { email, password, name }),
+  register: (email: string, password: string, username: string) =>
+    api.post<MessageResponse>('/auth/register', { email, password, username }),
 
   /**
    * Verify an email address using a token from the verification email.
@@ -42,4 +42,18 @@ export const authService = {
    */
   resetPassword: (token: string, password: string) =>
     api.post<MessageResponse>('/auth/reset-password', { token, password }),
+
+  /**
+   * Get current authenticated user profile.
+   * GET /auth/me
+   */
+  getCurrentUser: () =>
+    api.get<AuthUser>('/auth/me'),
+
+  /**
+   * Submit company onboarding settings.
+   * POST /auth/onboard
+   */
+  onboard: (payload: { companyName: string; companyLogo: string; companyTeamSize: string }) =>
+    api.post<AuthUser>('/auth/onboard', payload),
 };

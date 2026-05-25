@@ -5,6 +5,7 @@ interface Option {
   value: string;
   label: string;
   description?: string;
+  flag?: string;
 }
 
 const props = defineProps<{
@@ -54,10 +55,17 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
         isOpen ? 'ring-2 ring-primary-500/20 border-primary-500/50 bg-white dark:bg-slate-900' : 'hover:border-slate-300 dark:hover:border-slate-600'
       ]"
     >
-      <div class="flex flex-col">
-        <span :class="['font-black uppercase tracking-widest text-slate-900 dark:text-white', condensed ? 'text-[9px]' : 'text-[10px]']">
-          {{ selectedOption?.label || placeholder || 'Select option' }}
-        </span>
+      <div class="flex items-center gap-3">
+        <img 
+          v-if="selectedOption?.flag" 
+          :src="`https://flagcdn.com/w40/${selectedOption.flag.toLowerCase()}.png`" 
+          class="w-5 h-3.5 object-cover rounded-sm flex-shrink-0 shadow-sm"
+        />
+        <div class="flex flex-col">
+          <span :class="['font-black uppercase tracking-widest text-slate-900 dark:text-white', condensed ? 'text-[9px]' : 'text-[10px]']">
+            {{ selectedOption?.label || placeholder || 'Select option' }}
+          </span>
+        </div>
       </div>
 
       <svg 
@@ -90,11 +98,18 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
             modelValue === opt.value ? 'bg-primary-50 dark:bg-primary-900/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
           ]"
         >
-          <div class="flex flex-col">
-            <span :class="['font-black text-[10px] uppercase tracking-widest transition-colors', modelValue === opt.value ? 'text-primary-600' : 'text-slate-900 dark:text-white group-hover:text-primary-600']">
-              {{ opt.label }}
-            </span>
-            <span v-if="opt.description" class="text-[9px] font-bold text-slate-400 mt-0.5 uppercase tracking-tight">{{ opt.description }}</span>
+          <div class="flex items-center gap-3">
+            <img 
+              v-if="opt.flag" 
+              :src="`https://flagcdn.com/w40/${opt.flag.toLowerCase()}.png`" 
+              class="w-5 h-3.5 object-cover rounded-sm flex-shrink-0 shadow-sm"
+            />
+            <div class="flex flex-col">
+              <span :class="['font-black text-[10px] uppercase tracking-widest transition-colors', modelValue === opt.value ? 'text-primary-600' : 'text-slate-900 dark:text-white group-hover:text-primary-600']">
+                {{ opt.label }}
+              </span>
+              <span v-if="opt.description" class="text-[9px] font-bold text-slate-400 mt-0.5 uppercase tracking-tight">{{ opt.description }}</span>
+            </div>
           </div>
           <div v-if="modelValue === opt.value" class="w-2 h-2 bg-primary-500 rounded-full"></div>
         </button>

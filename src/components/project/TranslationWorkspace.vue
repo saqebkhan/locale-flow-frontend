@@ -3,12 +3,15 @@ import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useTranslationStore } from '../../stores/translation';
 import { TRANSLATION_STATUS, REQUEST_ACTIONS } from '../../constants';
 import BaseConfirm from '../common/BaseConfirm.vue';
-import { LANGUAGES } from '../../utils/languages';
 import EmptyState from '../common/EmptyState.vue';
 import BaseSkeleton from '../common/BaseSkeleton.vue';
-import BaseSelect from '../common/BaseSelect.vue';
 import BaseButton from '../common/BaseButton.vue';
 import TranslationCard from './TranslationCard.vue';
+import MultiLanguageFilter from '../common/MultiLanguageFilter.vue';
+import SortDropdown from './SortDropdown.vue';
+import HistoryDrawer from './HistoryDrawer.vue';
+import { useUrlParams } from '../../composables/useUrlParams';
+import { useNotificationStore } from '../../stores/notification';
 import type { Project } from '../../types';
 
 const props = defineProps<{
@@ -32,9 +35,44 @@ const emit = defineEmits([
 ]);
 
 const translationStore = useTranslationStore();
+const notificationStore = useNotificationStore();
+
+// Selection states
 const selectedIds = ref<Set<string>>(new Set());
+const lastSelectedIndex = ref<number | null>(null);
+
+// Key actions menu
 const activeKeyMenu = ref<string | null>(null);
 const missingEnvsByKey = ref<Record<string, string[]>>({});
+
+// History drawer
+const historyTarget = ref<any>(null);
+
+// Hydrate / sync URL query parameters
+useUrlParams();
+
+// Search input model linked to store
+const localSearchQuery = ref(translationStore.searchQuery);
+watch(() => translationStore.searchQuery, (newVal) => {
+  localSearchQuery.value = newVal;
+});
+watch(localSearchQuery, (val) => {
+  translationStore.setSearchQuery(val);
+});
+
+// Namespace Dropdown state
+const isNamespaceDropdownOpen = ref(false);
+const namespaceDropdownRef = ref<HTMLElement | null>(null);
+
+// Handle outside click for namespace dropdown
+onMounted(() => {
+  window.addEventListener('click', closeMenus);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('click', closeMenus);
+  if (observer) observer.disconnect();
+});
 
 const toggleKeyMenu = async (group: any) => {
   const key = group.key;
@@ -42,7 +80,6 @@ const toggleKeyMenu = async (group: any) => {
     activeKeyMenu.value = null;
   } else {
     activeKeyMenu.value = key;
-    // Fetch missing envs for this key
     if (!missingEnvsByKey.value[key]) {
       const envs = await translationStore.fetchKeyMissingEnvs(props.projectId, key, group.namespace);
       missingEnvsByKey.value[key] = envs;
@@ -50,18 +87,15 @@ const toggleKeyMenu = async (group: any) => {
   }
 };
 
-// Close menu when clicking outside
-const closeMenus = () => {
+const closeMenus = (e?: MouseEvent) => {
+  if (e) {
+    const target = e.target as HTMLElement;
+    if (namespaceDropdownRef.value && !namespaceDropdownRef.value.contains(target)) {
+      isNamespaceDropdownOpen.value = false;
+    }
+  }
   activeKeyMenu.value = null;
 };
-
-onMounted(() => {
-  window.addEventListener('click', closeMenus);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('click', closeMenus);
-});
 
 const confirmModal = ref({
   show: false,
@@ -75,20 +109,33 @@ const triggerConfirm = (config: any) => {
   confirmModal.value = { ...config, show: true };
 };
 
-const toggleSelection = (id: string) => {
-  if (selectedIds.value.has(id)) {
-    selectedIds.value.delete(id);
-  } else {
-    selectedIds.value.add(id);
-  }
-};
+// --- Selection System (Shift-Select & Bulk Actions) ---
+const toggleSelection = ({ id, shiftKey }: { id: string, shiftKey: boolean }) => {
+  const cards = flatCards.value;
+  const currentIdx = cards.findIndex(c => c._id === id);
+  if (currentIdx === -1) return;
 
-const toggleSelectAll = () => {
-  if (selectedIds.value.size === translationStore.translations.length) {
-    selectedIds.value.clear();
+  if (shiftKey && lastSelectedIndex.value !== null) {
+    const start = Math.min(lastSelectedIndex.value, currentIdx);
+    const end = Math.max(lastSelectedIndex.value, currentIdx);
+    const shouldSelect = !selectedIds.value.has(id); // match target element's state
+
+    for (let i = start; i <= end; i++) {
+      const cardId = cards[i]._id;
+      if (shouldSelect) {
+        selectedIds.value.add(cardId);
+      } else {
+        selectedIds.value.delete(cardId);
+      }
+    }
   } else {
-    translationStore.translations.forEach(t => selectedIds.value.add(t._id));
+    if (selectedIds.value.has(id)) {
+      selectedIds.value.delete(id);
+    } else {
+      selectedIds.value.add(id);
+    }
   }
+  lastSelectedIndex.value = currentIdx;
 };
 
 const handleBulkApprove = () => {
@@ -122,41 +169,62 @@ const handleBulkReject = () => {
     }
   });
 };
-const localSearchQuery = ref(translationStore.searchQuery);
 
-const namespaceOptions = computed(() => [
-  { value: 'all', label: 'All Namespaces' },
-  ...translationStore.namespaces.map(ns => ({ value: ns, label: ns }))
-]);
-
-const languageOptions = computed(() => [
-  { value: 'all', label: 'All Languages' },
-  ...(props.project?.languages || []).map((lang: string) => ({ 
-    value: lang, 
-    label: LANGUAGES.find(l => l.code === lang)?.name || lang,
-    description: lang.toUpperCase()
-  }))
-]);
-
-watch(localSearchQuery, (val) => {
-  translationStore.setSearchQuery(val);
-});
+// High-DX bulk download to local JSON
+const handleBulkExport = () => {
+  const selectedTranslations = translationStore.translations.filter(t => selectedIds.value.has(t._id));
+  const exportData = selectedTranslations.reduce((acc: any, t) => {
+    if (!acc[t.namespace]) acc[t.namespace] = {};
+    if (!acc[t.namespace][t.key]) acc[t.namespace][t.key] = {};
+    acc[t.namespace][t.key][t.language] = t.value;
+    return acc;
+  }, {});
+  
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `locale-export-${translationStore.activeEnvironment.toLowerCase()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  
+  notificationStore.success(`Successfully exported ${selectedIds.value.size} items to JSON!`);
+  selectedIds.value.clear();
+};
 
 const isRestricted = computed(() => !!props.project?.restrictedEnvironments?.includes(translationStore.activeEnvironment));
 
+// --- Namespace Filtering Dropdown ---
+const toggleNamespace = (ns: string) => {
+  const current = [...translationStore.selectedNamespaces];
+  const idx = current.indexOf(ns);
+  if (idx === -1) current.push(ns);
+  else current.splice(idx, 1);
+  translationStore.setSelectedNamespaces(current);
+};
+
+const selectAllNamespaces = () => {
+  translationStore.setSelectedNamespaces([...translationStore.namespaces]);
+};
+
+const clearAllNamespaces = () => {
+  translationStore.setSelectedNamespaces([]);
+};
+
+// --- Decoupled & Intelligent Grouping Pipeline ---
 const groupedTranslations = computed(() => {
   const groups: Record<string, any> = {};
   
-  // Get raw translations for this page
-  const translations = translationStore.paginatedTranslations;
+  // 1. Paginated/filtered match list from top search query
+  const filtered = translationStore.paginatedTranslations;
   
-  // Determine which languages we should care about for placeholders
-  // If showing 'all', show all project languages. Otherwise only show the selected one.
-  const targetLangs = translationStore.selectedLang === 'all' 
-    ? props.project?.languages || [] 
-    : [translationStore.selectedLang];
+  const projectLangs = props.project?.languages || [];
+  const targetLangs = translationStore.selectedLangs.length === 0
+    ? projectLangs
+    : translationStore.selectedLangs;
 
-  translations.forEach(t => {
+  // 2. Aggregate into unique key slots
+  filtered.forEach(t => {
     const groupKey = `${t.namespace}:${t.key}`;
     if (!groups[groupKey]) {
       groups[groupKey] = { 
@@ -168,26 +236,38 @@ const groupedTranslations = computed(() => {
     groups[groupKey].values.push(t);
   });
 
-  // Inject placeholders for any target languages that are missing
+  // 3. Check for TRUE missing translations inside matching slots
   Object.values(groups).forEach((group: any) => {
+    const groupKey = `${group.namespace}:${group.key}`;
+    const dbTranslations = translationStore.translationsByKey.get(groupKey) || [];
+
     targetLangs.forEach(lang => {
-      const exists = group.values.find((v: any) => v.language === lang);
-      if (!exists) {
+      // Already present in current filtered matching set
+      const alreadyHas = group.values.some((v: any) => v.language === lang);
+      if (alreadyHas) return;
+
+      // Does it exist anywhere in the unfiltered database?
+      const existsInDb = dbTranslations.some((t: any) => t.language === lang && !t.isArchived);
+
+      if (!existsInDb) {
+        // True missing translation! Render a placeholder
         group.values.push({
           _id: `placeholder-${group.key}-${lang}`,
           key: group.key,
           namespace: group.namespace,
           language: lang,
           value: 'Missing translation...',
-          isPlaceholder: true
+          isMissingTranslation: true
         });
       }
     });
-    // Sort: Existing translations first, then placeholders last.
-    // Within each group, sort alphabetically by language code.
+
+    // 4. Sort internally: real translations first, then placeholders
     group.values.sort((a: any, b: any) => {
-      if (a.isPlaceholder && !b.isPlaceholder) return 1;
-      if (!a.isPlaceholder && b.isPlaceholder) return -1;
+      const aMissing = !!a.isMissingTranslation;
+      const bMissing = !!b.isMissingTranslation;
+      if (aMissing && !bMissing) return 1;
+      if (!aMissing && bMissing) return -1;
       return a.language.localeCompare(b.language);
     });
   });
@@ -195,6 +275,20 @@ const groupedTranslations = computed(() => {
   return Object.values(groups);
 });
 
+// Flat list of rendered cards for index lookups in Shift-select range
+const flatCards = computed(() => {
+  const cards: any[] = [];
+  groupedTranslations.value.forEach(group => {
+    group.values.forEach((v: any) => {
+      if (!v.isMissingTranslation) {
+        cards.push(v);
+      }
+    });
+  });
+  return cards;
+});
+
+// Infinite Scroll Observer
 const loadMoreTrigger = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
 
@@ -210,73 +304,205 @@ onMounted(() => {
     }
   }, { 
     threshold: 0.1,
-    rootMargin: '200px' // Proactively load next batch
+    rootMargin: '200px'
   });
 
   if (loadMoreTrigger.value) {
     observer.observe(loadMoreTrigger.value);
   }
 });
-
-onUnmounted(() => {
-  window.removeEventListener('click', closeMenus);
-  if (observer) observer.disconnect();
-});
 </script>
 
 <template>
   <div class="space-y-6">
-    <!-- Search & Filter Bar -->
+    <!-- Interactive Header with Complex Controls -->
     <header class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-[2.5rem] shadow-sm space-y-6 border-b-4 border-b-slate-100 dark:border-b-slate-800/50">
-      <div class="flex flex-col lg:flex-row gap-6 items-center">
-        <!-- Search -->
-        <div class="w-full lg:flex-1 relative group">
-          <svg class="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-primary-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-          <input v-model="localSearchQuery" placeholder="Search keys, values or namespaces..." class="w-full pl-16 pr-6 py-4.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-primary-500/20 outline-none transition-all font-bold text-sm shadow-inner dark:text-white">
+      <div class="flex flex-col lg:flex-row gap-4 items-center">
+        <!-- Search and Exact Matches / Case Sensitive options -->
+        <div class="w-full lg:flex-1 relative group flex items-center bg-slate-50 dark:bg-slate-800 rounded-2xl px-5 border-2 border-transparent focus-within:border-primary-500/20 shadow-inner">
+          <svg class="w-5 h-5 text-slate-400 mr-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input 
+            v-model="localSearchQuery" 
+            placeholder="Search keys, values or namespaces..." 
+            class="w-full py-4.5 bg-transparent outline-none font-bold text-sm dark:text-white"
+          >
+          <!-- Advanced Search Toggles -->
+          <div class="flex items-center gap-1.5 ml-2">
+            <button 
+              @click="translationStore.searchCaseSensitive = !translationStore.searchCaseSensitive"
+              :class="[
+                'w-7 h-7 rounded-lg text-[10px] font-black uppercase flex items-center justify-center border transition-all',
+                translationStore.searchCaseSensitive 
+                  ? 'bg-primary-600 border-primary-600 text-white shadow-md' 
+                  : 'bg-white dark:bg-slate-700 text-slate-400 border-slate-200 dark:border-slate-600 hover:text-slate-600'
+              ]"
+              title="Case Sensitive Match (Aa)"
+            >Aa</button>
+            <button 
+              @click="translationStore.searchExactMatch = !translationStore.searchExactMatch"
+              :class="[
+                'w-7 h-7 rounded-lg text-[10px] font-black uppercase flex items-center justify-center border transition-all',
+                translationStore.searchExactMatch 
+                  ? 'bg-primary-600 border-primary-600 text-white shadow-md' 
+                  : 'bg-white dark:bg-slate-700 text-slate-400 border-slate-200 dark:border-slate-600 hover:text-slate-600'
+              ]"
+              title="Exact Match (=)"
+            >=</button>
+          </div>
         </div>
 
-        <!-- Filters & Action -->
-        <div class="w-full lg:w-auto flex flex-col sm:flex-row gap-4 items-center">
-          <BaseSelect 
-            v-model="translationStore.selectedNamespace" 
-            :options="namespaceOptions" 
-            placeholder="Namespace" 
-            class="w-full sm:min-w-[180px]"
+        <!-- Filter Selects -->
+        <div class="w-full lg:w-auto flex flex-wrap sm:flex-nowrap gap-3 items-center">
+          <!-- Namespace Selector -->
+          <div ref="namespaceDropdownRef" class="relative w-full sm:w-auto">
+            <button
+              @click="isNamespaceDropdownOpen = !isNamespaceDropdownOpen"
+              :class="[
+                'flex items-center gap-2 px-4 py-3 rounded-2xl border-2 text-sm font-bold transition-all min-w-[160px] justify-between w-full whitespace-nowrap',
+                translationStore.selectedNamespaces.length > 0
+                  ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-500/50 text-primary-700 dark:text-primary-300'
+                  : 'bg-slate-50 dark:bg-slate-800 border-transparent text-slate-600 dark:text-slate-400 hover:border-slate-200 dark:hover:border-slate-700'
+              ]"
+            >
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                <span class="text-[11px] font-black uppercase tracking-widest">
+                  {{ translationStore.selectedNamespaces.length === 0 ? 'All Namespaces' : `Namespaces (${translationStore.selectedNamespaces.length})` }}
+                </span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span v-if="translationStore.selectedNamespaces.length > 0" class="w-5 h-5 bg-primary-600 text-white rounded-full text-[9px] font-black flex items-center justify-center leading-none">{{ translationStore.selectedNamespaces.length }}</span>
+                <svg class="w-3.5 h-3.5 transition-transform" :class="{ 'rotate-180': isNamespaceDropdownOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7" /></svg>
+              </span>
+            </button>
+
+            <!-- Namespace Dropdown Panel -->
+            <Transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="scale-95 opacity-0 -translate-y-2"
+              enter-to-class="scale-100 opacity-100 translate-y-0"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="scale-100 opacity-100"
+              leave-to-class="scale-95 opacity-0"
+            >
+              <div v-if="isNamespaceDropdownOpen" class="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 z-[200] overflow-hidden p-2">
+                <div class="flex items-center gap-2 p-1.5 border-b border-slate-100 dark:border-slate-800">
+                  <button @click="selectAllNamespaces" class="flex-1 text-[9px] font-black uppercase tracking-widest py-1.5 px-3 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 hover:bg-primary-100 transition-all">All</button>
+                  <button @click="clearAllNamespaces" class="flex-1 text-[9px] font-black uppercase tracking-widest py-1.5 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">Clear</button>
+                </div>
+                <div class="max-h-64 overflow-y-auto mt-2">
+                  <button 
+                    v-for="ns in translationStore.namespaces" 
+                    :key="ns" 
+                    @click="toggleNamespace(ns)"
+                    class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all text-left"
+                  >
+                    <div :class="['w-4 h-4 rounded border-2 flex items-center justify-center transition-all', translationStore.selectedNamespaces.includes(ns) ? 'bg-primary-600 border-primary-600 text-white' : 'border-slate-300 dark:border-slate-600']">
+                      <svg v-if="translationStore.selectedNamespaces.includes(ns)" class="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M5 13l4 4L19 7" /></svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-300">{{ ns }}</span>
+                  </button>
+                </div>
+              </div>
+            </Transition>
+          </div>
+
+          <!-- Multi Language Selector -->
+          <MultiLanguageFilter 
+            v-model="translationStore.selectedLangs" 
+            :availableLangs="project?.languages || []" 
+            class="w-full sm:w-auto"
           />
-          <BaseSelect 
-            v-model="translationStore.selectedLang" 
-            :options="languageOptions" 
-            placeholder="Language" 
-            class="w-full sm:min-w-[180px]"
+
+          <!-- Sorting Options -->
+          <SortDropdown 
+            v-model="translationStore.sortOption" 
+            class="w-full sm:w-auto"
           />
+
           <BaseButton 
             v-if="!isViewer"
             @click="emit('add-key')"
-            data-tooltip="Create new translation key"
             variant="primary"
-            className="!w-full !sm:w-auto !bg-primary-600 !h-[62px] !rounded-2xl shadow-xl shadow-primary-500/30"
+            className="!w-full !sm:w-auto !bg-primary-600 !h-[50px] !rounded-2xl shadow-xl shadow-primary-500/30"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4" /></svg>
             Add Key
           </BaseButton>
-
-          <button 
-            v-if="!isViewer"
-            @click="toggleSelectAll"
-            class="px-5 py-3 bg-slate-50 dark:bg-slate-800 hover:bg-primary-500 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all h-[62px] min-w-[140px] shadow-sm flex items-center justify-center gap-3 group border border-slate-200 dark:border-slate-700"
-          >
-            <div class="w-4 h-4 rounded border-2 border-slate-300 dark:border-slate-600 group-hover:border-white transition-colors flex items-center justify-center">
-              <div v-if="selectedIds.size === translationStore.translations.length && translationStore.translations.length > 0" class="w-2 h-2 bg-white rounded-sm"></div>
-            </div>
-            {{ selectedIds.size === translationStore.translations.length && translationStore.translations.length > 0 ? 'Deselect All' : 'Select All' }}
-          </button>
         </div>
+      </div>
+
+      <!-- Quick Action Filter Chips Bar -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <span class="text-[9px] font-black uppercase tracking-widest text-slate-400 mr-2">Status / Filters</span>
+        
+        <!-- Untranslated -->
+        <button 
+          @click="translationStore.toggleFilter('untranslated')"
+          :class="[
+            'px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border',
+            translationStore.activeFilters.untranslated 
+              ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/30' 
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-transparent hover:border-slate-200 dark:hover:border-slate-700'
+          ]"
+        >
+          Untranslated
+        </button>
+
+        <!-- Pending Approval -->
+        <button 
+          @click="translationStore.toggleFilter('pendingApproval')"
+          :class="[
+            'px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border',
+            translationStore.activeFilters.pendingApproval 
+              ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/30' 
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-transparent hover:border-slate-200 dark:hover:border-slate-700'
+          ]"
+        >
+          Pending Review
+        </button>
+
+        <!-- Approved -->
+        <button 
+          @click="translationStore.toggleFilter('approved')"
+          :class="[
+            'px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border',
+            translationStore.activeFilters.approved 
+              ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900/30' 
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-transparent hover:border-slate-200 dark:hover:border-slate-700'
+          ]"
+        >
+          Approved
+        </button>
+
+        <!-- Recently Updated -->
+        <button 
+          @click="translationStore.toggleFilter('recentlyUpdated')"
+          :class="[
+            'px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border',
+            translationStore.activeFilters.recentlyUpdated 
+              ? 'bg-primary-50 text-primary-600 border-primary-200 dark:bg-primary-950/20 dark:border-primary-900/30' 
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-transparent hover:border-slate-200 dark:hover:border-slate-700'
+          ]"
+        >
+          Recently Updated
+        </button>
+
+        <!-- Clear All Active Filters -->
+        <button 
+          v-if="translationStore.hasActiveFilters" 
+          @click="translationStore.clearAllFilters"
+          class="ml-auto text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-primary-600 hover:scale-105 transition-all flex items-center gap-1"
+        >
+          ❌ Clear Filters
+        </button>
       </div>
     </header>
 
+    <!-- Main Workspace List -->
     <div class="min-h-[500px]">
       <div v-if="translationStore.loading" class="grid grid-cols-1 gap-4">
-        <div v-for="i in 4" :key="i" class="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div v-for="i in 3" :key="i" class="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
           <BaseSkeleton className="h-4 w-48 mb-4" />
           <div class="grid grid-cols-2 gap-4"><BaseSkeleton className="h-12 w-full" /><BaseSkeleton className="h-12 w-full" /></div>
         </div>
@@ -295,7 +521,7 @@ onUnmounted(() => {
             activeKeyMenu === group.key ? 'z-[60] relative' : 'z-0'
           ]"
         >
-          <div class="px-5 py-3 border-b border-slate-50 dark:border-slate-800/50 flex items-center justify-between">
+          <div class="px-5 py-3 border-b border-slate-50 dark:border-slate-800/60 dark:bg-slate-950/20 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="w-1 h-4 bg-primary-500 rounded-full"></div>
               <div>
@@ -390,12 +616,16 @@ onUnmounted(() => {
               :isViewer="isViewer"
               :isRestricted="isRestricted"
               :isSelected="selectedIds.has(v._id)"
+              :searchQuery="translationStore.searchQuery"
+              :searchCaseSensitive="translationStore.searchCaseSensitive"
+              :searchExactMatch="translationStore.searchExactMatch"
               @approve="emit('approve-translation', v)"
               @reject="emit('reject-translation', v)"
               @edit="t => emit('edit-translation', t)"
               @delete="t => emit('delete-translation', t)"
               @add-placeholder="t => emit('add-key', t)"
               @toggle-selection="toggleSelection"
+              @view-history="t => historyTarget = t"
             />
           </div>
         </div>
@@ -411,7 +641,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Bulk Action Bar (Teleported to Body for absolute stickiness) -->
+    <!-- Sticky Bulk Action Bar -->
     <Teleport to="body">
       <Transition
         enter-active-class="transition duration-500 ease-out"
@@ -428,8 +658,8 @@ onUnmounted(() => {
               <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-slate-900 dark:border-white"></div>
             </div>
             <div class="flex flex-col">
-              <span class="text-[11px] font-black uppercase tracking-widest text-white dark:text-slate-900 leading-tight">Moderate Batch</span>
-              <span class="text-[8px] font-bold text-slate-500 uppercase tracking-tight">System Ready</span>
+              <span class="text-[11px] font-black uppercase tracking-widest text-white dark:text-slate-900 leading-tight">Batch selected</span>
+              <span class="text-[8px] font-bold text-slate-500 uppercase tracking-tight">DX Toolbox Ready</span>
             </div>
           </div>
           
@@ -439,14 +669,20 @@ onUnmounted(() => {
               class="px-6 py-3 bg-green-500 hover:bg-green-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-lg flex items-center gap-2"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" /></svg>
-              Approve All
+              Approve
             </button>
             <button 
               @click="handleBulkReject"
               class="px-6 py-3 bg-red-500 hover:bg-red-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-lg flex items-center gap-2 group"
             >
               <svg class="w-4 h-4 group-hover:rotate-90 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" /></svg>
-              Decline Requests
+              Decline
+            </button>
+            <button 
+              @click="handleBulkExport"
+              class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-lg flex items-center gap-2"
+            >
+              📥 Export JSON
             </button>
             <button 
               @click="selectedIds.clear()"
@@ -458,6 +694,13 @@ onUnmounted(() => {
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Slide-Over History Drawer Component -->
+    <HistoryDrawer 
+      :show="!!historyTarget" 
+      :translation="historyTarget" 
+      @close="historyTarget = null" 
+    />
 
     <BaseConfirm 
       :show="confirmModal.show" 

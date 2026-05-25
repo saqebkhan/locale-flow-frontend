@@ -1,28 +1,30 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ROUTE_NAMES } from '../constants';
 import SiteFooter from '../components/common/SiteFooter.vue';
 import PublicNavbar from '../components/common/PublicNavbar.vue';
+import { t } from '../services/i18n';
 
-const steps = [
+const steps = computed(() => [
   {
-    title: "1. Instrument your Code",
-    desc: "Install our lightweight SDK and wrap your strings. LocaleFlow automatically detects missing keys as you develop.",
+    title: t("how_it_works:step_title1"),
+    desc: t("how_it_works:step_desc1"),
     icon: "🛠️",
     color: "bg-primary-500"
   },
   {
-    title: "2. Moderate & Translate",
-    desc: "Your team (or our AI) translates the keys in the LocaleFlow Dashboard. Manage versions and environments with ease.",
+    title: t("how_it_works:step_title2"),
+    desc: t("how_it_works:step_desc2"),
     icon: "✨",
     color: "bg-indigo-600"
   },
   {
-    title: "3. Real-time Delivery",
-    desc: "Deploy updates instantly via our Global Content Mesh. Your users get the latest text without a single code push.",
+    title: t("how_it_works:step_title3"),
+    desc: t("how_it_works:step_desc3"),
     icon: "🚀",
     color: "bg-emerald-500"
   }
-];
+]);
 </script>
 
 <template>
@@ -32,10 +34,10 @@ const steps = [
       <!-- Hero -->
       <div class="text-center space-y-8 max-w-3xl mx-auto">
         <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter leading-none italic">
-          How <span class="text-primary-600">LocaleFlow</span> Works
+          {{ t('how_it_works:hero_title_part1') }} <span class="text-primary-600">LocaleFlow</span> {{ t('how_it_works:hero_title_part2') }}
         </h1>
         <p class="text-xl text-slate-500 dark:text-slate-400 font-medium">
-          We've eliminated the friction between development and localization. No more manual JSON files or complex CI/CD scripts.
+          {{ t('how_it_works:hero_desc') }}
         </p>
       </div>
 
@@ -46,8 +48,8 @@ const steps = [
           <!-- Left: Code -->
           <div class="space-y-6 text-center">
             <div class="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-3xl flex items-center justify-center mx-auto text-3xl shadow-xl">💻</div>
-            <h3 class="font-black text-xl text-slate-900 dark:text-white uppercase tracking-widest">Developer SDK</h3>
-            <p class="text-sm text-slate-500">Detects & Pushes Keys</p>
+            <h3 class="font-black text-xl text-slate-900 dark:text-white uppercase tracking-widest">{{ t('how_it_works:diagram_dev_sdk') }}</h3>
+            <p class="text-sm text-slate-500">{{ t('how_it_works:diagram_dev_sdk_desc') }}</p>
           </div>
 
           <!-- Middle: Mesh -->
@@ -58,15 +60,24 @@ const steps = [
             <div class="w-32 h-32 bg-primary-600 rounded-[2rem] flex items-center justify-center mx-auto text-4xl text-white shadow-2xl shadow-primary-500/40 relative z-20 animate-pulse">
               ☁️
             </div>
-            <p class="text-center mt-6 font-black text-xs uppercase tracking-[0.3em] text-primary-500">Global Content Mesh</p>
+            <p class="text-center mt-6 font-black text-xs uppercase tracking-[0.3em] text-primary-500">{{ t('how_it_works:diagram_mesh') }}</p>
           </div>
 
           <!-- Right: User -->
           <div class="space-y-6 text-center">
             <div class="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-3xl flex items-center justify-center mx-auto text-3xl shadow-xl">📱</div>
-            <h3 class="font-black text-xl text-slate-900 dark:text-white uppercase tracking-widest">End Users</h3>
-            <p class="text-sm text-slate-500">Real-time Updates</p>
+            <h3 class="font-black text-xl text-slate-900 dark:text-white uppercase tracking-widest">{{ t('how_it_works:diagram_users') }}</h3>
+            <p class="text-sm text-slate-500">{{ t('how_it_works:diagram_users_desc') }}</p>
           </div>
+        </div>
+      </div>
+
+      <!-- Architecture Real Preview -->
+      <div class="mt-16 text-center space-y-8">
+        <h3 class="text-3xl font-black text-slate-900 dark:text-white">{{ t('how_it_works:workspace_promo_title') }}</h3>
+        <p class="text-sm text-slate-500 max-w-xl mx-auto">{{ t('how_it_works:workspace_promo_desc') }}</p>
+        <div class="max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-800 bg-slate-900 aspect-video relative group animate-fade-in">
+          <img src="/images/translations_tab_dark.png" alt="LocaleFlow Workspace Sync" class="w-full h-full object-cover">
         </div>
       </div>
 
@@ -82,12 +93,22 @@ const steps = [
         </div>
       </div>
 
-      <!-- CTA -->
-      <div class="bg-slate-900 rounded-[2.5rem] p-12 text-center space-y-8 relative overflow-hidden">
-        <div class="absolute -bottom-10 -right-10 w-64 h-64 bg-primary-600/20 rounded-full blur-3xl"></div>
-        <h2 class="text-4xl font-black text-white tracking-tight leading-none">Ready to automate your localization?</h2>
-        <div class="flex justify-center gap-6">
-          <router-link :to="{ name: ROUTE_NAMES.REGISTER }" class="px-10 py-5 bg-primary-600 text-white font-bold rounded-2xl hover:scale-105 transition-all shadow-xl">Get Started for Free</router-link>
+      <!-- Premium Gradient Conversion Card -->
+      <div class="p-12 bg-gradient-to-br from-primary-900 via-indigo-900 to-purple-950 text-white rounded-[2.5rem] border border-primary-500 shadow-2xl relative overflow-hidden flex flex-col md:flex-row justify-between items-center gap-8 text-left">
+        <div class="absolute right-0 bottom-0 opacity-10 translate-x-8 translate-y-8">
+          <span class="text-[180px] font-black italic">LF</span>
+        </div>
+        <div class="space-y-3 relative z-10">
+          <h2 class="text-4xl font-black italic tracking-tight leading-none">{{ t('how_it_works:cta_title') }}</h2>
+          <p class="text-sm text-primary-200 font-medium">{{ t('how_it_works:cta_desc') }}</p>
+        </div>
+        <div class="relative z-10 shrink-0 flex flex-col sm:flex-row gap-4">
+          <router-link :to="{ name: ROUTE_NAMES.REGISTER }" class="inline-flex items-center justify-center px-8 py-4 bg-white text-slate-900 font-black text-xs uppercase tracking-widest rounded-2xl hover:scale-[1.05] active:scale-95 transition-all shadow-xl">
+            <span>{{ t('common:start_free_trial') }}</span>
+          </router-link>
+          <router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="inline-flex items-center justify-center px-8 py-4 bg-slate-800/80 text-white border border-slate-700 font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-slate-700 transition-all">
+            <span>{{ t('common:read_integration_docs') }}</span>
+          </router-link>
         </div>
       </div>
     </div>

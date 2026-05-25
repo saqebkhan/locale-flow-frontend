@@ -1,69 +1,92 @@
 <script setup lang="ts">
 import PublicNavbar from '../components/common/PublicNavbar.vue';
 import SiteFooter from '../components/common/SiteFooter.vue';
+import { t } from '../services/i18n';
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans">
+  <div class="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans selection:bg-primary-500/30 selection:text-primary-700">
     <PublicNavbar />
     
     <main class="pt-40 pb-20 px-6">
-      <div class="max-w-4xl mx-auto prose dark:prose-invert prose-slate prose-headings:font-black prose-headings:tracking-tighter prose-headings:uppercase prose-headings:italic">
-        <h1 class="text-5xl mb-12">Privacy Policy</h1>
-        <p class="text-xl text-slate-500 dark:text-slate-400 mb-16">Last updated: May 9, 2026</p>
+      <div class="max-w-4xl mx-auto space-y-16">
+        <!-- Header -->
+        <div class="space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-black uppercase tracking-widest rounded-full">
+            Legal Compliance
+          </div>
+          <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">{{ t('privacy:title') }}</h1>
+          <p class="text-lg text-slate-500 dark:text-slate-400 font-medium">{{ t('privacy:last_updated') }}</p>
+        </div>
 
-        <section class="space-y-8">
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">1. Introduction</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            Welcome to LocaleFlow. We respect your privacy and are committed to protecting your personal data. This privacy policy will inform you as to how we look after your personal data when you visit our website or use our localization platform and tell you about your privacy rights and how the law protects you.
-          </p>
+        <!-- Content Sections -->
+        <section class="space-y-12 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 p-10 md:p-12 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec1_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec1_desc') }}
+            </p>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">2. The Data We Collect</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            We collect and process personal data about you when you interact with us and our platform. This includes:
-          </p>
-          <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400 font-medium">
-            <li><strong>Identity Data:</strong> Username and names.</li>
-            <li><strong>Contact Data:</strong> Email address.</li>
-            <li><strong>Technical Data:</strong> IP address, login data, browser type and version, time zone setting and location.</li>
-            <li><strong>Usage Data:</strong> Information about how you use our platform, project metadata, and translation activity.</li>
-          </ul>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec2_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec2_desc') }}
+            </p>
+            <ul class="list-disc list-inside space-y-3 text-slate-600 dark:text-slate-400 font-medium text-sm pl-4">
+              <li>{{ t('privacy:sec2_bullet1') }}</li>
+              <li>{{ t('privacy:sec2_bullet2') }}</li>
+              <li>{{ t('privacy:sec2_bullet3') }}</li>
+              <li>{{ t('privacy:sec2_bullet4') }}</li>
+            </ul>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">3. Localization Data</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            As a localization platform, LocaleFlow processes the content you upload for translation.
-          </p>
-          <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400 font-medium">
-            <li><strong>Translation Keys:</strong> We store your unique translation keys to sync them across your environments.</li>
-            <li><strong>Translation Values:</strong> We store the actual text content to facilitate translation and OTA (Over-the-Air) updates.</li>
-            <li><strong>Metadata:</strong> Information about namespaces, environments, and languages associated with your projects.</li>
-          </ul>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec3_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec3_desc') }}
+            </p>
+            <ul class="list-disc list-inside space-y-3 text-slate-600 dark:text-slate-400 font-medium text-sm pl-4">
+              <li>{{ t('privacy:sec3_bullet1') }}</li>
+              <li>{{ t('privacy:sec3_bullet2') }}</li>
+              <li>{{ t('privacy:sec3_bullet3') }}</li>
+            </ul>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">4. How We Use Your Data</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            We will only use your personal data when the law allows us to. Most commonly, we will use your personal data in the following circumstances:
-          </p>
-          <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400 font-medium">
-            <li>To provide and maintain our Service.</li>
-            <li>To notify you about changes to our Service.</li>
-            <li>To provide customer support.</li>
-            <li>To gather analysis or valuable information so that we can improve our Service.</li>
-          </ul>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec4_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec4_desc') }}
+            </p>
+            <ul class="list-disc list-inside space-y-3 text-slate-600 dark:text-slate-400 font-medium text-sm pl-4">
+              <li>{{ t('privacy:sec4_bullet1') }}</li>
+              <li>{{ t('privacy:sec4_bullet2') }}</li>
+              <li>{{ t('privacy:sec4_bullet3') }}</li>
+              <li>{{ t('privacy:sec4_bullet4') }}</li>
+            </ul>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">5. AI Translation</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            When you use our AI Auto-fill features, portions of your translation content may be processed by third-party LLM providers (such as OpenAI or Google DeepMind). We ensure that no personally identifiable information (PII) from your account is shared with these providers beyond the specific text strings required for translation.
-          </p>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec5_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec5_desc') }}
+            </p>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">6. Data Security</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            We have put in place appropriate security measures to prevent your personal data from being accidentally lost, used or accessed in an unauthorized way, altered or disclosed. We use industry-standard encryption for data at rest and in transit.
-          </p>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec6_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec6_desc') }}
+            </p>
+          </div>
 
-          <h2 class="text-2xl border-l-4 border-primary-600 pl-6">7. Contact Us</h2>
-          <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
-            If you have any questions about this privacy policy or our privacy practices, please contact us at: <a href="mailto:privacy@localeflow.io" class="text-primary-600 font-bold">privacy@localeflow.io</a>
-          </p>
+          <div class="space-y-6">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white border-l-4 border-primary-600 pl-6 uppercase tracking-wider italic">{{ t('privacy:sec7_title') }}</h2>
+            <p class="leading-relaxed text-slate-600 dark:text-slate-400 font-medium text-sm">
+              {{ t('privacy:sec7_desc') }}
+              <a href="mailto:privacy@localeflow.io" class="text-primary-600 hover:underline font-bold ml-1">privacy@localeflow.io</a>
+            </p>
+          </div>
         </section>
       </div>
     </main>

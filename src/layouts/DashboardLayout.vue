@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import Sidebar from '../components/layout/Sidebar.vue';
+import CompanyOnboardingModal from '../components/common/CompanyOnboardingModal.vue';
+import PublicNavbar from '../components/common/PublicNavbar.vue';
+import SiteFooter from '../components/common/SiteFooter.vue';
+import { useAuthStore } from '../stores/auth';
 
 const isSidebarCollapsed = ref(localStorage.getItem('sidebarCollapsed') === 'true');
+const authStore = useAuthStore();
+
+const showOnboarding = computed(() => authStore.isAuthenticated && !authStore.user?.hasOnboarded);
 
 const checkWidth = () => {
   if (window.innerWidth < 1024) {
@@ -13,6 +20,9 @@ const checkWidth = () => {
 onMounted(() => {
   checkWidth();
   window.addEventListener('resize', checkWidth);
+  if (authStore.token) {
+    authStore.fetchCurrentUser();
+  }
 });
 
 onUnmounted(() => {
@@ -28,7 +38,8 @@ const emit = defineEmits(['logout']);
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden h-screen">
+  <!-- Authenticated User Layout -->
+  <div v-if="authStore.isAuthenticated" class="flex min-h-screen bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden h-screen">
     <Sidebar 
       :isCollapsed="isSidebarCollapsed" 
       @toggle="toggleSidebar"
@@ -48,5 +59,17 @@ const emit = defineEmits(['logout']);
         </router-view>
       </div>
     </main>
+
+    <!-- Global Company Onboarding Modal -->
+    <CompanyOnboardingModal v-if="showOnboarding" />
+  </div>
+
+  <!-- Unauthenticated Guest Layout -->
+  <div v-else class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300 flex flex-col">
+    <PublicNavbar />
+    <main class="flex-1 pt-24 pb-12">
+      <router-view />
+    </main>
+    <SiteFooter />
   </div>
 </template>

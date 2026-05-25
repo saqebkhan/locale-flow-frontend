@@ -175,8 +175,8 @@ export const projectService = {
    * Join a project via invitation as a new user.
    * POST /invitations/:token/join
    */
-  joinByInvitation: (token: string, name: string, password: string) =>
-    api.post(`/invitations/${token}/join`, { name, password }),
+  joinByInvitation: (token: string, username: string, password: string) =>
+    api.post(`/invitations/${token}/join`, { username, password }),
 
   /**
    * Get all missing keys (gaps) reported by the SDK for this project.

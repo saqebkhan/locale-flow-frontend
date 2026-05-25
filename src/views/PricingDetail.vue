@@ -1,45 +1,48 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ROUTE_NAMES } from '../constants';
 import SiteFooter from '../components/common/SiteFooter.vue';
 import PublicNavbar from '../components/common/PublicNavbar.vue';
-const tiers = [
+import { t } from '../services/i18n';
+
+const tiers = computed(() => [
   {
-    name: "Community",
+    name: t("pricing:tier1_name"),
     price: "0",
-    desc: "For open-source and solo developers.",
+    desc: t("pricing:tier1_desc"),
     features: [
-      "Up to 500 managed keys",
-      "2 Languages",
-      "Unlimited Environments",
-      "AI Auto-fill (Standard)",
-      "Community Support"
+      t("pricing:tier1_feat1"),
+      t("pricing:tier1_feat2"),
+      t("pricing:tier1_feat3"),
+      t("pricing:tier1_feat4"),
+      t("pricing:tier1_feat5")
     ],
-    cta: "Start for Free",
+    cta: t("pricing:tier1_cta"),
     popular: false,
     color: "bg-slate-100 dark:bg-slate-800"
   },
   {
-    name: "Pro",
+    name: t("pricing:tier2_name"),
     price: "29",
-    desc: "For growing teams and startups.",
+    desc: t("pricing:tier2_desc"),
     features: [
-      "Unlimited managed keys",
-      "Unlimited Languages",
-      "Advanced AI Auto-fill",
-      "Environment Governance",
-      "Priority Email Support"
+      t("pricing:tier2_feat1"),
+      t("pricing:tier2_feat2"),
+      t("pricing:tier2_feat3"),
+      t("pricing:tier2_feat4"),
+      t("pricing:tier2_feat5")
     ],
-    cta: "Start 14-day Trial",
+    cta: t("pricing:tier2_cta"),
     popular: true,
     color: "bg-primary-600"
   }
-];
+]);
 
-const faqs = [
-  { q: "How do you count keys?", a: "A key is a unique identifier for a piece of text (e.g., 'welcome_title'). We count unique keys per project, regardless of how many languages they are translated into." },
-  { q: "What is Environment Governance?", a: "It allows you to mark specific environments (like Production) as 'Restricted'. Changes to these environments require manual approval from an administrator." },
-  { q: "Can I cancel anytime?", a: "Yes, you can upgrade, downgrade, or cancel your subscription at any time from your settings page." }
-];
+const faqs = computed(() => [
+  { q: t("pricing:faq_q1"), a: t("pricing:faq_a1") },
+  { q: t("pricing:faq_q2"), a: t("pricing:faq_a2") },
+  { q: t("pricing:faq_q3"), a: t("pricing:faq_a3") }
+]);
 </script>
 
 <template>
@@ -49,10 +52,10 @@ const faqs = [
       <!-- Header -->
       <div class="text-center space-y-6 max-w-2xl mx-auto">
         <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">
-          Transparent <br> <span class="text-primary-600">Pricing.</span>
+          {{ t('pricing:hero_title_part1') }} <br> <span class="text-primary-600">{{ t('pricing:hero_title_part2') }}</span>
         </h1>
         <p class="text-lg text-slate-500 dark:text-slate-400 font-medium">
-          Scale your localization as your user base grows. Start for free, upgrade when you're ready for enterprise governance.
+          {{ t('pricing:hero_desc') }}
         </p>
       </div>
 
@@ -66,7 +69,7 @@ const faqs = [
             tier.popular ? 'bg-slate-900 text-white border-primary-500 shadow-3xl' : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-200 dark:border-slate-800 hover:shadow-xl'
           ]"
         >
-          <div v-if="tier.popular" class="mb-6"><span class="px-4 py-1.5 bg-primary-600 text-[10px] font-black uppercase tracking-widest rounded-full">Most Popular</span></div>
+          <div v-if="tier.popular" class="mb-6"><span class="px-4 py-1.5 bg-primary-600 text-[10px] font-black uppercase tracking-widest rounded-full">{{ t('pricing:popular_badge') }}</span></div>
           
           <h2 class="text-2xl font-black mb-2 uppercase tracking-widest italic opacity-80">{{ tier.name }}</h2>
           <p class="text-sm font-medium opacity-60 mb-8">{{ tier.desc }}</p>
@@ -78,7 +81,11 @@ const faqs = [
 
           <ul class="space-y-4 mb-12 flex-1">
             <li v-for="f in tier.features" :key="f" class="flex items-center gap-3 text-sm font-bold">
-              <svg class="w-5 h-5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/></svg>
+              <div class="shrink-0 w-5 h-5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-500 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
               {{ f }}
             </li>
           </ul>
@@ -97,7 +104,7 @@ const faqs = [
 
       <!-- FAQ -->
       <div class="max-w-3xl mx-auto space-y-12 pt-20">
-        <h2 class="text-3xl font-black text-center text-slate-900 dark:text-white uppercase tracking-widest italic">Billing FAQ</h2>
+        <h2 class="text-3xl font-black text-center text-slate-900 dark:text-white uppercase tracking-widest italic">{{ t('pricing:billing_faq') }}</h2>
         <div class="space-y-6">
           <div v-for="faq in faqs" :key="faq.q" class="p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <h3 class="text-lg font-black text-slate-900 dark:text-white mb-3">{{ faq.q }}</h3>

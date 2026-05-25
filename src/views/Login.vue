@@ -4,7 +4,7 @@ import { useAuthStore } from '../stores/auth';
 import { useRoute, useRouter } from 'vue-router';
 import { ROUTE_NAMES } from '../constants';
 
-const email = ref('');
+const username = ref('');
 const password = ref('');
 const auth = useAuthStore();
 const router = useRouter();
@@ -13,17 +13,10 @@ const route = useRoute();
 const showPassword = ref(false);
 
 const handleSubmit = async () => {
-  if (!email.value || !password.value) return;
-  
-  // Basic Email Validation
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email.value)) {
-    // We can rely on HTML5 validation, but this is a backup
-    return;
-  }
+  if (!username.value || !password.value) return;
 
   try {
-    await auth.login(email.value, password.value);
+    await auth.login(username.value, password.value);
     const redirectPath = route.query.redirect as string;
     if (redirectPath) {
       router.push(redirectPath);
@@ -56,12 +49,12 @@ const handleSubmit = async () => {
           </div>
 
           <div class="space-y-2">
-            <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Email Address</label>
+            <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Username</label>
             <input 
-              v-model="email" 
-              type="email" 
+              v-model="username" 
+              type="text" 
               required 
-              placeholder="name@company.com"
+              placeholder="yourusername"
               class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent outline-none focus:border-primary-500/20 transition-all font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600"
             >
           </div>

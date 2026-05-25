@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { getCountryCode } from '../../utils/languages';
 
 interface Option {
   code: string;
@@ -54,7 +55,8 @@ const handleClickOutside = (event: MouseEvent) => {
 onMounted(() => document.addEventListener('click', handleClickOutside));
 onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 
-const getOptionName = (code: string) => {
+
+const getOptionNameOnly = (code: string) => {
   return props.options.find(o => o.code === code)?.name || code;
 };
 </script>
@@ -73,7 +75,11 @@ const getOptionName = (code: string) => {
         :key="code"
         class="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-600 shadow-sm group hover:border-primary-500/50 transition-all animate-in fade-in zoom-in duration-200"
       >
-        <span class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-tight">{{ getOptionName(code) }}</span>
+        <img 
+          :src="`https://flagcdn.com/w40/${getCountryCode(code)}.png`"
+          class="w-5 h-3.5 object-cover rounded-sm flex-shrink-0 shadow-sm"
+        />
+        <span class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-tight">{{ getOptionNameOnly(code) }}</span>
         <button 
           @click.stop="removeOption(code)" 
           class="text-slate-400 hover:text-red-500 transition-colors"
@@ -121,9 +127,15 @@ const getOptionName = (code: string) => {
           @click="toggleOption(opt.code)"
           class="w-full flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-2xl transition-all text-left group"
         >
-          <div class="flex flex-col">
-            <span class="font-black text-xs text-slate-900 dark:text-white group-hover:text-primary-600 transition-colors uppercase tracking-widest">{{ opt.name }}</span>
-            <span class="text-[10px] font-bold text-slate-400 mt-0.5">{{ opt.code }}</span>
+          <div class="flex items-center gap-3">
+            <img 
+              :src="`https://flagcdn.com/w40/${getCountryCode(opt.code)}.png`"
+              class="w-5 h-3.5 object-cover rounded-sm flex-shrink-0 shadow-sm"
+            />
+            <div class="flex flex-col">
+              <span class="font-black text-xs text-slate-900 dark:text-white group-hover:text-primary-600 transition-colors uppercase tracking-widest">{{ opt.name }}</span>
+              <span class="text-[10px] font-bold text-slate-400 mt-0.5">{{ opt.code }}</span>
+            </div>
           </div>
           <svg class="w-4 h-4 text-slate-200 group-hover:text-primary-500 opacity-0 group-hover:opacity-100 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4" />

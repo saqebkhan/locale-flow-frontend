@@ -18,11 +18,11 @@ export const useAuthStore = defineStore('auth', {
     setCurrentProjectRole(role: string | null) {
       this.currentProjectRole = role;
     },
-    async login(email: string, password: string) {
+    async login(username: string, password: string) {
       this.loading = true;
       this.error = null;
       try {
-        const { data } = await authService.login(email, password);
+        const { data } = await authService.login(username, password);
         this.user = data;
         this.token = data.token;
         localStorage.setItem('user', JSON.stringify(data));
@@ -35,11 +35,11 @@ export const useAuthStore = defineStore('auth', {
         this.loading = false;
       }
     },
-    async register(email: string, password: string, name: string) {
+    async register(email: string, password: string, username: string) {
       this.loading = true;
       this.error = null;
       try {
-        const { data } = await authService.register(email, password, name);
+        const { data } = await authService.register(email, password, username);
         useNotificationStore().success(data.message || 'Account created successfully! Please check your email.');
         return data;
       } catch (err: any) {
@@ -83,6 +83,36 @@ export const useAuthStore = defineStore('auth', {
         return data;
       } catch (err: any) {
         this.error = err.message || 'Reset failed';
+        throw err;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async fetchCurrentUser() {
+      try {
+        const { data } = await authService.getCurrentUser();
+        if (this.user) {
+          this.user = { ...this.user, ...data };
+          localStorage.setItem('user', JSON.stringify(this.user));
+        }
+        return data;
+      } catch (err: any) {
+        // Ignored or handled globally
+      }
+    },
+    async onboardCompany(payload: { companyName: string; companyLogo: string; companyTeamSize: string }) {
+      this.loading = true;
+      this.error = null;
+      try {
+        const { data } = await authService.onboard(payload);
+        if (this.user) {
+          this.user = { ...this.user, ...data };
+          localStorage.setItem('user', JSON.stringify(this.user));
+        }
+        useNotificationStore().success('Company onboarded successfully!');
+        return data;
+      } catch (err: any) {
+        this.error = err.message || 'Onboarding failed';
         throw err;
       } finally {
         this.loading = false;

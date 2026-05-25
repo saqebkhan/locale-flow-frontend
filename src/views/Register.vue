@@ -6,7 +6,7 @@ import { ROUTE_NAMES } from '../constants';
 import { useNotificationStore } from '../stores/notification';
 
 const email = ref('');
-const name = ref('');
+const username = ref('');
 const password = ref('');
 const confirmPassword = ref('');
 const auth = useAuthStore();
@@ -17,7 +17,7 @@ const submitted = ref(false);
 const showPassword = ref(false);
 
 const handleSubmit = async () => {
-  if (!email.value || !password.value || !name.value) {
+  if (!email.value || !password.value || !username.value) {
     notifications.error('All fields are required');
     return;
   }
@@ -42,7 +42,7 @@ const handleSubmit = async () => {
   }
 
   try {
-    await auth.register(email.value, password.value, name.value);
+    await auth.register(email.value, password.value, username.value);
     submitted.value = true;
   } catch (err) {
     // Handled by store/interceptor
@@ -71,12 +71,12 @@ const handleSubmit = async () => {
             </div>
 
             <div class="space-y-2">
-              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Full Name</label>
+              <label class="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Username</label>
               <input 
-                v-model="name" 
+                v-model="username" 
                 type="text" 
                 required 
-                placeholder="John Doe"
+                placeholder="yourusername"
                 class="w-full px-6 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent outline-none focus:border-primary-500/20 transition-all font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600"
               >
             </div>

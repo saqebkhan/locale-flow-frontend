@@ -56,6 +56,21 @@ const menu = [
           </button>
         </div>
       </div>
+
+      <!-- Sticky Sidebar Quick Start/Registration Callout -->
+      <div class="p-6 rounded-2xl bg-slate-900 dark:bg-slate-900 border border-slate-800 shadow-xl space-y-4 mx-4">
+        <div class="flex items-center gap-2">
+          <span class="text-primary-500 text-lg">⚡</span>
+          <span class="text-[9px] font-black uppercase tracking-widest text-primary-400">Launch in 60s</span>
+        </div>
+        <h5 class="text-xs font-black text-white leading-tight">Create your free developer keys today. No credit card required.</h5>
+        <router-link 
+          to="/register" 
+          class="block w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-center font-black uppercase text-[10px] tracking-widest hover:scale-[1.02] active:scale-95 transition-all shadow-md"
+        >
+          Get Free API Key
+        </router-link>
+      </div>
     </div>
   </aside>
 </template>

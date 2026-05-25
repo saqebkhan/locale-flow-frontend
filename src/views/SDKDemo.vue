@@ -10,8 +10,8 @@ import BaseButton from '../components/common/BaseButton.vue';
 const notifications = useNotificationStore();
 
 const sdk = ref<TranslationPlatform | null>(null);
-const apiKey = ref('');
-const projectId = ref('');
+const apiKey = ref('tp_c29ee1fb3096a6df00075fa597e63eb6dce94b7a057512ff');
+const projectId = ref('6a0a5cc490e5ed51215ee289');
 const lang = ref(DEFAULT_LANGUAGE);
 const defaultNamespace = ref(DEFAULT_NAMESPACE);
 const isInitializing = ref(false);

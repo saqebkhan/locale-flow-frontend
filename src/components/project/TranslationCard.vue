@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { TRANSLATION_STATUS } from '../../constants';
+import { useSearchHighlight } from '../../composables/useSearchHighlight';
 
 const props = defineProps<{
   translation: any;
@@ -8,11 +9,15 @@ const props = defineProps<{
   isViewer: boolean;
   isRestricted: boolean;
   isSelected?: boolean;
+  searchQuery?: string;
+  searchCaseSensitive?: boolean;
+  searchExactMatch?: boolean;
 }>();
 
-const emit = defineEmits(['approve', 'reject', 'edit', 'delete', 'add-placeholder', 'toggle-selection']);
+const emit = defineEmits(['approve', 'reject', 'edit', 'delete', 'add-placeholder', 'toggle-selection', 'view-history']);
 
 const showMenu = ref(false);
+const { highlight } = useSearchHighlight();
 
 const closeMenu = () => {
   showMenu.value = false;
@@ -34,7 +39,7 @@ onUnmounted(() => window.removeEventListener('click', handleOutsideClick));
 
 <template>
   <div 
-    v-if="translation.isPlaceholder"
+    v-if="translation.isMissingTranslation"
     @click="emit('add-placeholder', translation)"
     class="p-3 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 hover:border-primary-500/50 hover:bg-primary-50/10 transition-all cursor-pointer group/placeholder flex items-center justify-between"
   >
@@ -77,12 +82,11 @@ onUnmounted(() => window.removeEventListener('click', handleOutsideClick));
       
       <!-- Right: Checkbox & Actions -->
       <div class="flex items-center gap-2 card-menu-container">
-        <!-- Selection Checkbox (Now Left) -->
+        <!-- Selection Checkbox on Hover/Active (Shift-Select Ready) -->
         <div 
-          v-if="translation.status === TRANSLATION_STATUS.PENDING_APPROVAL || translation.status === TRANSLATION_STATUS.AI_SUGGESTED"
-          @click.stop="emit('toggle-selection', translation._id)"
+          @click.stop="emit('toggle-selection', { id: translation._id, shiftKey: $event.shiftKey })"
           :class="[
-            'w-4 h-4 rounded border cursor-pointer flex items-center justify-center transition-all',
+            'w-4 h-4 rounded border cursor-pointer flex items-center justify-center transition-all flex-shrink-0',
             isSelected 
               ? 'bg-primary-600 border-primary-600 text-white' 
               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 opacity-0 group-hover/item:opacity-100'
@@ -91,7 +95,7 @@ onUnmounted(() => window.removeEventListener('click', handleOutsideClick));
           <svg v-if="isSelected" class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7" /></svg>
         </div>
 
-        <!-- Three Dots Menu (Now Right) -->
+        <!-- Three Dots Menu -->
         <div v-if="!isViewer" class="relative">
           <button 
             @click.stop="showMenu = !showMenu"
@@ -116,6 +120,16 @@ onUnmounted(() => window.removeEventListener('click', handleOutsideClick));
               v-if="showMenu"
               class="absolute right-0 top-full mt-1 w-48 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-1.5 z-[100] overflow-hidden"
             >
+              <!-- View History action -->
+              <button @click="() => { emit('view-history', translation); closeMenu(); }" class="w-full flex items-center gap-2.5 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all group/opt">
+                <div class="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center group-hover/opt:scale-110 transition-transform">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </div>
+                View History
+              </button>
+
+              <div class="h-px bg-slate-100 dark:bg-slate-800 mx-2 my-1"></div>
+
               <template v-if="(isAdmin || !isRestricted) && (translation.status === TRANSLATION_STATUS.PENDING_APPROVAL || translation.status === TRANSLATION_STATUS.AI_SUGGESTED)">
                 <button @click="() => { emit('approve', translation); closeMenu(); }" class="w-full flex items-center gap-2.5 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all group/opt">
                   <div class="w-6 h-6 rounded-lg bg-green-50 dark:bg-green-900/30 flex items-center justify-center group-hover/opt:scale-110 transition-transform">
@@ -150,7 +164,7 @@ onUnmounted(() => window.removeEventListener('click', handleOutsideClick));
         </div>
       </div>
     </div>
-    <p class="text-[11px] font-bold text-slate-700 dark:text-slate-300 leading-tight">{{ translation.value }}</p>
+    <p v-html="highlight(translation.value, searchQuery || '', searchCaseSensitive, searchExactMatch)" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 leading-tight"></p>
   </div>
 </template>
 

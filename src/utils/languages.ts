@@ -108,3 +108,119 @@ export const LANGUAGES: Language[] = [
   { code: 'zh-TW', name: 'Chinese (Traditional)' },
   { code: 'zu', name: 'Zulu' }
 ].sort((a, b) => a.name.localeCompare(b.name));
+
+const LANGUAGE_TO_COUNTRY: Record<string, string> = {
+  af: 'ZA',
+  ak: 'GH',
+  am: 'ET',
+  ar: 'SA',
+  as: 'IN',
+  az: 'AZ',
+  be: 'BY',
+  bg: 'BG',
+  bn: 'BD',
+  bs: 'BA',
+  ca: 'ES',
+  cs: 'CZ',
+  cy: 'GB',
+  da: 'DK',
+  de: 'DE',
+  el: 'GR',
+  en: 'US',
+  es: 'ES',
+  et: 'EE',
+  fa: 'IR',
+  fi: 'FI',
+  fr: 'FR',
+  gu: 'IN',
+  he: 'IL',
+  hi: 'IN',
+  hr: 'HR',
+  hu: 'HU',
+  hy: 'AM',
+  id: 'ID',
+  is: 'IS',
+  it: 'IT',
+  ja: 'JP',
+  ka: 'GE',
+  kk: 'KZ',
+  km: 'KH',
+  kn: 'IN',
+  ko: 'KR',
+  lo: 'LA',
+  lt: 'LT',
+  lv: 'LV',
+  mk: 'MK',
+  ml: 'IN',
+  mn: 'MN',
+  mr: 'IN',
+  ms: 'MY',
+  my: 'MM',
+  ne: 'NP',
+  nl: 'NL',
+  no: 'NO',
+  or: 'IN',
+  pa: 'PK',
+  pl: 'PL',
+  pt: 'PT',
+  ro: 'RO',
+  ru: 'RU',
+  si: 'LK',
+  sk: 'SK',
+  sl: 'SI',
+  sq: 'AL',
+  sr: 'RS',
+  sv: 'SE',
+  sw: 'KE',
+  ta: 'IN',
+  te: 'IN',
+  th: 'TH',
+  tr: 'TR',
+  uk: 'UA',
+  ur: 'PK',
+  uz: 'UZ',
+  vi: 'VN',
+  zh: 'CN',
+  zu: 'ZA',
+};
+
+export function getLanguageFlag(langCode: string): string {
+  if (!langCode) return '';
+  const parts = langCode.split('-');
+  let countryCode = '';
+  if (parts.length > 1) {
+    const region = parts[parts.length - 1].toUpperCase();
+    if (region.length === 2) {
+      countryCode = region;
+    }
+  }
+  if (!countryCode) {
+    const primary = parts[0].toLowerCase();
+    countryCode = LANGUAGE_TO_COUNTRY[primary] || '';
+  }
+  if (countryCode && countryCode.length === 2) {
+    const codePoints = countryCode
+      .split('')
+      .map(char => 127397 + char.charCodeAt(0));
+    return String.fromCodePoint(...codePoints);
+  }
+  return '🌐';
+}
+
+export function getCountryCode(langCode: string): string {
+  if (!langCode) return 'un';
+  const parts = langCode.split('-');
+  let countryCode = '';
+  if (parts.length > 1) {
+    const region = parts[parts.length - 1].toUpperCase();
+    if (region.length === 2) {
+      countryCode = region;
+    }
+  }
+  if (!countryCode) {
+    const primary = parts[0].toLowerCase();
+    countryCode = LANGUAGE_TO_COUNTRY[primary] || '';
+  }
+  return countryCode ? countryCode.toLowerCase() : 'un';
+}
+

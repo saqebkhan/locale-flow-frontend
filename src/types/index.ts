@@ -40,10 +40,14 @@ export type NotificationType = typeof NOTIFICATION_TYPES[keyof typeof NOTIFICATI
 export interface AuthUser {
   _id: string;
   email: string;
-  name: string;
+  username: string;
   /** System-level role (ADMIN | USER) — not the project role */
   role: string;
   token: string;
+  companyName?: string;
+  companyLogo?: string;
+  companyTeamSize?: string;
+  hasOnboarded?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -79,7 +83,7 @@ export interface CreateProjectResponse {
 export interface MemberUser {
   _id: string;
   email: string;
-  name: string;
+  username: string;
 }
 
 /** Shape returned by GET /projects/:id/members */
@@ -99,7 +103,7 @@ export interface ProjectMember {
 /** Populated requestedBy sub-document returned on translation responses */
 export interface TranslationRequestedBy {
   _id: string;
-  name: string;
+  username: string;
   email: string;
 }
 

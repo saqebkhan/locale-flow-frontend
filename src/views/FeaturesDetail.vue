@@ -1,37 +1,40 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ROUTE_NAMES } from '../constants';
 import SiteFooter from '../components/common/SiteFooter.vue';
 import PublicNavbar from '../components/common/PublicNavbar.vue';
-const features = [
+import { t } from '../services/i18n';
+
+const features = computed(() => [
   {
     id: "ai",
-    title: "Magic AI Auto-fill",
-    desc: "Leverage state-of-the-art LLMs to translate your entire project in seconds. Our AI understands context, maintainining tone and cultural nuances.",
+    title: t("features:feat_title_ai"),
+    desc: t("features:feat_desc_ai"),
     icon: "✨",
-    tech: "Powered by Gemini / GPT-4"
+    tech: t("features:feat_tech_ai")
   },
   {
     id: "gov",
-    title: "Environment Governance",
-    desc: "Protect your production environments with mandatory approval workflows. Mark stages as 'Restricted' to ensure every change is vetted by an admin.",
+    title: t("features:feat_title_gov"),
+    desc: t("features:feat_desc_gov"),
     icon: "🛡️",
-    tech: "RBAC & Moderation Scout"
+    tech: t("features:feat_tech_gov")
   },
   {
     id: "ota",
-    title: "Over-the-Air Updates",
-    desc: "Ship text updates to your users instantly without waiting for App Store reviews or CI/CD pipelines. Your content is always fresh.",
+    title: t("features:feat_title_ota"),
+    desc: t("features:feat_desc_ota"),
     icon: "⚡",
-    tech: "Global Content Mesh"
+    tech: t("features:feat_tech_ota")
   },
   {
     id: "reporting",
-    title: "Missing Key Reporting",
-    desc: "Automatically track keys that are missing translations in production. Our SDK reports them in real-time, so you can fix gaps immediately.",
+    title: t("features:feat_title_reporting"),
+    desc: t("features:feat_desc_reporting"),
     icon: "📊",
-    tech: "Automated Feedback Loop"
+    tech: t("features:feat_tech_reporting")
   }
-];
+]);
 </script>
 
 <template>
@@ -41,10 +44,10 @@ const features = [
       <!-- Header -->
       <div class="text-center space-y-6 max-w-3xl mx-auto">
         <h1 class="text-6xl font-black text-slate-900 dark:text-white tracking-tighter italic leading-none">
-          Powerful <span class="text-primary-600">Infrastructure.</span>
+          {{ t('features:hero_title_part1') }} <span class="text-primary-600">{{ t('features:hero_title_part2') }}</span>
         </h1>
         <p class="text-lg text-slate-500 dark:text-slate-400 font-medium">
-          We've built the tooling we always wanted for localization. Deeply integrated, highly automated, and strictly governed.
+          {{ t('features:hero_desc') }}
         </p>
       </div>
 
@@ -64,7 +67,7 @@ const features = [
           </p>
           <div class="pt-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <span class="text-[10px] font-black uppercase tracking-widest text-primary-500 italic">{{ f.tech }}</span>
-            <router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="text-xs font-bold text-slate-400 hover:text-primary-500 transition-colors">Read Docs →</router-link>
+            <router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="text-xs font-bold text-slate-400 hover:text-primary-500 transition-colors">{{ t('features:cta_read_docs') }}</router-link>
           </div>
         </div>
       </div>
@@ -74,21 +77,21 @@ const features = [
         <div class="absolute top-0 right-0 p-20 opacity-10 blur-3xl bg-primary-600 rounded-full"></div>
         <div class="grid lg:grid-cols-2 gap-20 items-center relative z-10">
           <div class="space-y-8">
-            <div class="inline-block px-4 py-1 bg-primary-600 rounded-full text-[10px] font-black uppercase tracking-[0.2em]">Developer-First</div>
-            <h2 class="text-5xl font-black tracking-tighter leading-none">One SDK. <br> Endless Possibilities.</h2>
+            <div class="inline-block px-4 py-1 bg-primary-600 rounded-full text-[10px] font-black uppercase tracking-[0.2em]">{{ t('features:showcase_badge') }}</div>
+            <h2 class="text-5xl font-black tracking-tighter leading-none">{{ t('features:showcase_title_part1') }} <br> {{ t('features:showcase_title_part2') }}</h2>
             <p class="text-slate-400 text-lg font-medium leading-relaxed">
-              Our lightweight SDK is framework agnostic. Whether you're building in React, Vue, or Node, LocaleFlow integrates in minutes.
+              {{ t('features:showcase_desc') }}
             </p>
             <div class="grid grid-cols-2 gap-6">
               <div class="p-6 bg-white/5 rounded-3xl border border-white/10">
                 <div class="text-2xl mb-2">⚡</div>
-                <h4 class="font-bold text-sm">Low Latency</h4>
-                <p class="text-[10px] text-slate-500">Cached and Optimized</p>
+                <h4 class="font-bold text-sm">{{ t('features:showcase_card1_title') }}</h4>
+                <p class="text-[10px] text-slate-500">{{ t('features:showcase_card1_desc') }}</p>
               </div>
               <div class="p-6 bg-white/5 rounded-3xl border border-white/10">
                 <div class="text-2xl mb-2">🔒</div>
-                <h4 class="font-bold text-sm">Type-Safe</h4>
-                <p class="text-[10px] text-slate-500">First-class TS support</p>
+                <h4 class="font-bold text-sm">{{ t('features:showcase_card2_title') }}</h4>
+                <p class="text-[10px] text-slate-500">{{ t('features:showcase_card2_desc') }}</p>
               </div>
             </div>
           </div>
@@ -112,6 +115,25 @@ const features = [
 <span class="text-white">"Bon retour, Alex ! Vous avez 5 tâches."</span>
             </pre>
           </div>
+        </div>
+      </div>
+
+      <!-- Premium Gradient Conversion Card -->
+      <div class="mt-24 p-12 bg-gradient-to-br from-primary-900 via-indigo-900 to-purple-950 text-white rounded-[2.5rem] border border-primary-500 shadow-2xl relative overflow-hidden flex flex-col md:flex-row justify-between items-center gap-8 text-left animate-fade-in">
+        <div class="absolute right-0 bottom-0 opacity-10 translate-x-8 translate-y-8">
+          <span class="text-[180px] font-black italic">LF</span>
+        </div>
+        <div class="space-y-3 relative z-10">
+          <h2 class="text-4xl font-black italic tracking-tight leading-none">{{ t('features:power_cta_title') }}</h2>
+          <p class="text-sm text-primary-200 font-medium">{{ t('features:power_cta_desc') }}</p>
+        </div>
+        <div class="relative z-10 shrink-0 flex flex-col sm:flex-row gap-4">
+          <router-link :to="{ name: ROUTE_NAMES.REGISTER }" class="inline-flex items-center justify-center px-8 py-4 bg-white text-slate-900 font-black text-xs uppercase tracking-widest rounded-2xl hover:scale-[1.05] active:scale-95 transition-all shadow-xl">
+            <span>{{ t('common:start_free_trial') }}</span>
+          </router-link>
+          <router-link :to="{ name: ROUTE_NAMES.GUIDE }" class="inline-flex items-center justify-center px-8 py-4 bg-slate-800/80 text-white border border-slate-700 font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-slate-700 transition-all">
+            <span>{{ t('common:read_integration_docs') }}</span>
+          </router-link>
         </div>
       </div>
     </div>

@@ -28,8 +28,6 @@ api.interceptors.request.use(
   }
 );
 
-const AUTH_EXEMPT_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
-
 // Response Interceptor
 api.interceptors.response.use(
   (response) => response,
@@ -39,9 +37,8 @@ api.interceptors.response.use(
     
     if (error.response?.status === 401) {
       auth.logout();
-      // Only redirect if we are not already on an exempt page
-      const path = window.location.pathname;
-      if (!AUTH_EXEMPT_PATHS.includes(path)) {
+      // Only redirect if the current route explicitly requires authentication
+      if (router.currentRoute.value?.meta?.requiresAuth) {
         router.push({ name: ROUTE_NAMES.LOGIN });
       }
     }
